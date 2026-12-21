@@ -197,6 +197,13 @@ tasks.named("pitest") {
 }
 
 pitest {
+    // These two re-run for every mutant they cover and pushed the nightly job past GitHub's 6-hour
+    // limit: RedactionProofTest renders and OCRs whole PDFs (~13 s), NerBenchmarkTest scores every
+    // NER candidate (~11 s). Both still run in `test` on every PR; PIT uses the unit tests.
+    excludedTestClasses.addAll(
+        "dev.invoiceintel.pii.RedactionProofTest",
+        "dev.invoiceintel.pii.NerBenchmarkTest",
+    )
     jvmArgs.addAll(
         "-Dai.djl.offline=true",
         "-Dinvoiceintel.ner.models=$chosenNerModel=" + modelDir(nerModelPins.first { it.name == chosenNerModel }).get(),
