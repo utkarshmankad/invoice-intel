@@ -260,6 +260,7 @@ _Work discovered during tasks that is out of scope for the current task. Add ent
 - [ ] Architecture §8's endpoint table lists `/actuator/health` but not `/actuator/metrics` (admin login, M4.9); add the row once M4.8's API table edits have landed, to avoid a conflict · found in M4.9
 - [ ] Field metrics compare `invoiceNumber`, `orderNumber` and `originalInvoiceRef` as tokens, so the eval run (M5.2/M5.5) must tokenize the label values with the run's `TOKEN_KEYSET` before scoring; `eval` may not depend on `pii` directly (§4.1), so the token generator has to be reached through `pipeline` or the rule extended (owner) · found in M5.3
 - [ ] Field metrics score header fields and line-item description + total only; decide whether line-item `hsnSac`, quantities and tax lines (rates, split) need their own accuracy on matched items (spec §9 names header accuracy and line-item F1 only) · found in M5.3
+- [ ] Spring AI is held at 2.0.x: 2.1.1 (Anthropic Java SDK 3.x) makes `AnthropicSetup.setupSyncClient` send the API key as `Authorization: Bearer`, not `x-api-key` (`InvoiceExtractorTest` caught it on Dependabot #108). Owner to check with one real call whether the Anthropic API accepts it, or build the client so it sends `x-api-key`, then remove the Dependabot ignore for `org.springframework.ai:*` 2.1 · found in dependency maintenance 2026-12-21
 
 ---
 

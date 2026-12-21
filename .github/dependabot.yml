@@ -10,6 +10,11 @@ updates:
     groups:
       gradle-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # 2.1 sends the Anthropic key as a Bearer token instead of x-api-key; held until the owner
+      # verifies it (docs/plan.md Follow-ups, 2026-12-21).
+      - dependency-name: "org.springframework.ai:*"
+        versions: [">= 2.1.0"]
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
