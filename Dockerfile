@@ -34,16 +34,17 @@ RUN ./gradlew --no-daemon :app:bootJar :pii:stageNerModel -PmodelCacheDir=/works
 # --- Runtime: JRE + Tesseract, non-root ------------------------------------------------
 FROM eclipse-temurin:25-jre-resolute
 
-# apt/libapt-pkg7.0 pinned above the base image's 3.2.0 for CVE-2026-109518 (Trivy HIGH, checked
-# 2026-11-11); drop the pins once the eclipse-temurin image ships the fixed version.
+# The base image lags Ubuntu's security updates (e.g. glibc CVE-2026-136270 and shadow-utils
+# CVE-2026-150246, Trivy HIGH, checked 2026-12-21), so the runtime stage applies them with
+# `apt-get upgrade` on every build instead of pinning each fixed package. This replaces the
+# apt/libapt-pkg7.0 pins for CVE-2026-109518 (2026-11-11), which the upgrade now covers.
 # The base image also ships Canonical's pebble service manager as a loose file (not a dpkg
 # package). The app never runs it, and its Go stdlib carries CVE-2026-97054 (Trivy HIGH,
 # checked 2026-11-20), so it is deleted rather than ignored.
 RUN rm -rf /usr/bin/pebble /var/lib/pebble \
     && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
-        apt=3.2.1ubuntu0.1 \
-        libapt-pkg7.0=3.2.1ubuntu0.1 \
         tesseract-ocr=5.5.0-1build1 \
         tesseract-ocr-eng=1:4.1.0-2build1 \
     && rm -rf /var/lib/apt/lists/* \
