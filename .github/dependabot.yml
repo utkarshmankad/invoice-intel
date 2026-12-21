@@ -15,6 +15,10 @@ updates:
       # verifies it (docs/plan.md Follow-ups, 2026-12-21).
       - dependency-name: "org.springframework.ai:*"
         versions: [">= 2.1.0"]
+      # ADR-27 keeps the review UI on htmx 2.x; moving to 3+/4.x is a planned migration with its
+      # own ADR, not a routine bump (#103 closed 2026-12-21).
+      - dependency-name: "org.webjars.npm:htmx.org"
+        versions: [">= 3.0.0"]
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
