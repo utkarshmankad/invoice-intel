@@ -7,7 +7,10 @@ sends low-confidence documents to a review UI. Portfolio project, single user.
 
 ## Status
 
-Milestone M0 done (skeleton, build contract, CI gate green). M1 (ingest and text) next; no features yet. Next: the first unchecked task in `docs/plan.md`.
+Milestones M0–M7 are built: ingest, text/OCR, PII gate, LLM extraction, validation, eval
+harness, reconciliation and review UI. What remains in `docs/plan.md` is owner work on real
+data (D5/D6 labels and corpus, eval runs M5.6/M5.7, M6.4, M8 release tasks) plus M5.8, which
+needs the owner's eval results. Next: the first unchecked task in `docs/plan.md`.
 
 ## Source-of-truth documents
 
