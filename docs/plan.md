@@ -57,7 +57,7 @@ Claude does not touch real data (`.claude/rules/pii.md`). These tasks run alongs
 - [x] **D3** · [owner] · Download ~20 invoices spread over 2013–2026, Amazon Retail + third-party, at least 2 credit notes, at least 3 pre-GST · *§4.3, R1* · **Done when** files are in `data/raw/`. Done 2026-10-28 (owner decision) with `scripts/data/select-invoices.sh`: 20 invoices, 3 credit notes, 5 third-party sellers, 7 CGST/SGST + 12 IGST, 4 multi-page, years 2016–2026. Gaps accepted for now: only 1 pre-GST invoice (needs 3) and none from 2013–2015, because the export has nothing older than 2016.
 - [x] **D4** · [owner] · Add 3–5 phone photos or printed-and-scanned invoices · *R2* · **Done when** files are in `data/raw/`. Ticked 2026-10-28 (owner decision): the export had 1 scan/photo; the owner adds the remaining 2–4 photos by hand.
 - [ ] **D5** · [owner] · Hand-label the first 20 invoices (schema fields + PII spans) using the label format from M5.1 · *EVAL-3* · **Done when** 20 label files in `data/labels/`.
-- [ ] **D6** · [owner] · Grow the corpus to 150–300 invoices · *§4.3* · **Done when** before M5.6.
+- [ ] **D6** · [owner] · Grow the corpus to 150–300 invoices · *§4.3* · **Done when** before M5.6 Run `scripts/data/select-invoices.sh <export-dir> [<more-dirs>] --all` (dry run), then add `--apply`: copies every invoice not yet in `data/raw/` and keeps the existing `inv-`/`scan-` names that D5 labels use.
 
 ---
 

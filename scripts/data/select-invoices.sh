@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Owner-only data preparation for plan tasks D2–D4 (docs/plan.md). Picks a varied invoice set
+# Owner-only data preparation for plan tasks D2–D4 and D6 (docs/plan.md). Picks a varied invoice set
 # from an Amazon.in export and copies it into the git-ignored data/raw/ and data/order-history/.
 # Prints counts, years and CSV column names only, never file names or content (pii.md).
 #
 # Usage (from the repository root):
 #   scripts/data/select-invoices.sh "<export-dir>"            # dry run: report only
 #   scripts/data/select-invoices.sh "<export-dir>" --apply    # copy files, write mapping
-# Options: --count N (D3 size, default 20), --scans N (D4, default 5), --force (overwrite)
+#   scripts/data/select-invoices.sh "<export-dir>" "<more-invoices-dir>" --all [--apply]
+#                                                              # D6: add every invoice not yet in
+#                                                              # data/raw/, keeping existing names
+# Options: --count N (D3 size, default 20), --scans N (D4, default 5), --force (overwrite),
+#          --all (D6; leaves data/order-history/ and the mapping alone). Several folders may be
+#          given; identical files are counted once.
 #
 # Claude never runs this on real data (CLAUDE.md non-negotiables).
 set -euo pipefail

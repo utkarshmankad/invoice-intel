@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.DateTimeException;
@@ -27,15 +28,17 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 
 /**
- * Owner-run data preparation for plan tasks D2–D4. Runs on the owner's machine only: it reads the
- * Amazon.in export, picks a varied invoice set and copies it into the git-ignored data folders.
+ * Owner-run data preparation for plan tasks D2–D4 and D6. Runs on the owner's machine only: it
+ * reads the Amazon.in export, picks a varied invoice set and copies it into the git-ignored data
+ * folders. With {@code --all} (D6) it adds every invoice in the given folders that isn't in
+ * {@code data/raw/} yet, keeping the existing files and their numbers (D5 labels refer to them).
  *
  * <p>PII rule (.claude/rules/pii.md): the console output is aggregate counts, years and CSV column
  * names only. It never prints file names, paths, text or values, so it is safe to share. The only
  * file that maps copies back to sources is {@code data/raw/_selection.csv}, which stays private.
  *
- * <p>Usage: {@code scripts/data/select-invoices.sh <export-dir> [--count 20] [--scans 5] [--apply]
- * [--force]}. Without {@code --apply} it only reports what it would do.
+ * <p>Usage: {@code scripts/data/select-invoices.sh <export-dir>... [--count 20] [--scans 5] [--all]
+ * [--apply] [--force]}. Without {@code --apply} it only reports what it would do.
  */
 public final class SelectInvoices {
 
@@ -112,6 +115,7 @@ public final class SelectInvoices {
 
   record Invoice(
       Path source,
+      String sha256,
       String extension,
       int pages,
       boolean hasText,
@@ -131,13 +135,14 @@ public final class SelectInvoices {
     if (!Files.isDirectory(repo.resolve("data/raw"))) {
       fail("run from the repository root (data/raw not found)");
     }
-    if (!Files.isDirectory(options.export)) {
-      fail("export directory not found");
-    }
-
-    List<Path> files;
-    try (Stream<Path> walk = Files.walk(options.export)) {
-      files = walk.filter(Files::isRegularFile).sorted().toList();
+    var files = new ArrayList<Path>();
+    for (Path export : options.exports) {
+      if (!Files.isDirectory(export)) {
+        fail("export directory not found");
+      }
+      try (Stream<Path> walk = Files.walk(export)) {
+        files.addAll(walk.filter(Files::isRegularFile).sorted().toList());
+      }
     }
 
     var errors = new TreeMap<String, Integer>();
@@ -155,11 +160,12 @@ public final class SelectInvoices {
         if (!Set.of("pdf", "jpg", "jpeg", "png").contains(ext)) {
           continue;
         }
-        if (!seen.add(sha256(file))) {
+        String hash = sha256(file);
+        if (!seen.add(hash)) {
           duplicates++;
           continue;
         }
-        invoices.add(ext.equals("pdf") ? analysePdf(file) : image(file, ext));
+        invoices.add(ext.equals("pdf") ? analysePdf(file, hash) : image(file, ext, hash));
       } catch (IOException | RuntimeException e) {
         // Class name only: messages of PDF and IO errors can contain paths.
         errors.merge(e.getClass().getSimpleName(), 1, Integer::sum);
@@ -174,8 +180,13 @@ public final class SelectInvoices {
     }
     describe("corpus", invoices);
 
-    orderHistory(repo, csvs, options);
+    // --all leaves the order history alone: its mapping may already be reviewed (D2).
+    long retailOrders = orderHistory(repo, csvs, options.apply && !options.all);
 
+    if (options.all) {
+      addAll(repo, invoices, retailOrders, options.apply);
+      return;
+    }
     var digital = invoices.stream().filter(i -> i.extension.equals("pdf") && i.hasText).toList();
     var selected = selectRich(digital, options.count);
     describe("D3 selection", selected);
@@ -211,8 +222,8 @@ public final class SelectInvoices {
 
   record OrderFile(Path source, List<String> columns, OrderFileKind kind) {}
 
-  private static void orderHistory(Path repo, List<Path> csvs, Options options)
-      throws IOException {
+  /** Reports the order-history CSVs, copies them if {@code copy}; returns distinct RETAIL orders. */
+  private static long orderHistory(Path repo, List<Path> csvs, boolean copy) throws IOException {
     var orderFiles = new ArrayList<OrderFile>();
     for (Path csv : csvs) {
       List<String> header = header(csv);
@@ -233,7 +244,7 @@ public final class SelectInvoices {
       System.out.println(
           "No CSV with 'Order ID' and 'Order Date' columns. The order history comes from the"
               + " 'Request Your Data' export (Retail.OrderHistory.*.csv), not from invoice downloads.");
-      return;
+      return -1;
     }
     // Column names are not PII (they are Amazon's export schema), so they may be printed.
     for (int i = 0; i < orderFiles.size(); i++) {
@@ -246,8 +257,15 @@ public final class SelectInvoices {
         System.out.println("    " + column + (target == null ? "" : "  -> " + target));
       }
     }
-    if (!options.apply) {
-      return;
+    var retailOrderIds = new HashSet<String>();
+    for (var file : orderFiles) {
+      if (file.kind == OrderFileKind.RETAIL) {
+        retailOrderIds.addAll(columnValues(file.source, "order id"));
+      }
+    }
+    System.out.printf("distinct RETAIL orders: %d%n", retailOrderIds.size());
+    if (!copy) {
+      return retailOrderIds.size();
     }
     Path target = repo.resolve("data/order-history");
     for (int i = 0; i < orderFiles.size(); i++) {
@@ -258,6 +276,7 @@ public final class SelectInvoices {
     }
     writeMapping(repo.resolve("config/order-history-mapping.yml"), orderFiles);
     System.out.println("Copied to data/order-history/ and wrote config/order-history-mapping.yml");
+    return retailOrderIds.size();
   }
 
   private static void writeMapping(Path file, List<OrderFile> orderFiles) throws IOException {
@@ -324,10 +343,70 @@ public final class SelectInvoices {
     }
   }
 
+  /** Values of one column (case-insensitive header match); used for counts only, never printed. */
+  private static List<String> columnValues(Path csv, String column) throws IOException {
+    List<List<String>> records = records(Files.readString(csv, StandardCharsets.UTF_8));
+    if (records.isEmpty()) {
+      return List.of();
+    }
+    var lower = records.getFirst().stream().map(h -> h.strip().toLowerCase(Locale.ROOT)).toList();
+    int index = lower.indexOf(column);
+    if (index < 0) {
+      return List.of();
+    }
+    return records.stream()
+        .skip(1)
+        .filter(r -> r.size() > index && !r.get(index).isBlank())
+        .map(r -> r.get(index).strip())
+        .toList();
+  }
+
+  /** RFC 4180 records: quoted cells may hold commas, doubled quotes and line breaks. */
+  static List<List<String>> records(String text) {
+    var records = new ArrayList<List<String>>();
+    var record = new ArrayList<String>();
+    var cell = new StringBuilder();
+    boolean quoted = false;
+    String body = text.replace("\uFEFF", "");
+    for (int i = 0; i < body.length(); i++) {
+      char c = body.charAt(i);
+      if (quoted) {
+        if (c == '"' && i + 1 < body.length() && body.charAt(i + 1) == '"') {
+          cell.append('"');
+          i++;
+        } else if (c == '"') {
+          quoted = false;
+        } else {
+          cell.append(c);
+        }
+      } else if (c == '"') {
+        quoted = true;
+      } else if (c == ',') {
+        record.add(cell.toString());
+        cell.setLength(0);
+      } else if (c == '\n' || c == '\r') {
+        if (c == '\r' && i + 1 < body.length() && body.charAt(i + 1) == '\n') {
+          i++;
+        }
+        record.add(cell.toString());
+        cell.setLength(0);
+        records.add(record);
+        record = new ArrayList<>();
+      } else {
+        cell.append(c);
+      }
+    }
+    if (!cell.isEmpty() || !record.isEmpty()) {
+      record.add(cell.toString());
+      records.add(record);
+    }
+    return records;
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Classification
 
-  private static Invoice analysePdf(Path file) throws IOException {
+  private static Invoice analysePdf(Path file, String hash) throws IOException {
     try (var pdf = Loader.loadPDF(file.toFile())) {
       int pages = pdf.getNumberOfPages();
       var stripper = new PDFTextStripper();
@@ -335,7 +414,7 @@ public final class SelectInvoices {
       String text = stripper.getText(pdf);
       boolean hasText = text.strip().length() > 50;
       if (!hasText) {
-        return new Invoice(file, "pdf", pages, false, null, null, Seller.UNKNOWN, Tax.NONE);
+        return new Invoice(file, hash, "pdf", pages, false, null, null, Seller.UNKNOWN, Tax.NONE);
       }
       Integer year = date(text).map(LocalDate::getYear).orElse(null);
       boolean preGstDate = date(text).map(d -> d.isBefore(GST_START)).orElse(false);
@@ -350,12 +429,12 @@ public final class SelectInvoices {
           IGST.matcher(text).find()
               ? Tax.IGST
               : CGST.matcher(text).find() ? Tax.CGST_SGST : Tax.NONE;
-      return new Invoice(file, "pdf", pages, true, year, kind, seller, tax);
+      return new Invoice(file, hash, "pdf", pages, true, year, kind, seller, tax);
     }
   }
 
-  private static Invoice image(Path file, String ext) {
-    return new Invoice(file, ext.equals("jpeg") ? "jpg" : ext, 1, false, null, null,
+  private static Invoice image(Path file, String ext, String hash) {
+    return new Invoice(file, hash, ext.equals("jpeg") ? "jpg" : ext, 1, false, null, null,
         Seller.UNKNOWN, Tax.NONE);
   }
 
@@ -499,6 +578,84 @@ public final class SelectInvoices {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // D6: add every invoice
+
+  private static final Pattern CORPUS_FILE = Pattern.compile("(inv|scan)-(\\d+)\\.[a-z]+");
+
+  /**
+   * Adds every invoice from the export that isn't in data/raw yet (same bytes = same invoice).
+   * Existing inv-/scan- files keep their names; new ones continue the numbering. Text PDFs become
+   * inv-NNN, scans, photos and image-only PDFs scan-NNN.
+   */
+  private static void addAll(Path repo, List<Invoice> invoices, long retailOrders, boolean apply)
+      throws IOException {
+    Path raw = repo.resolve("data/raw");
+    var have = new HashSet<String>();
+    int lastInv = 0;
+    int lastScan = 0;
+    try (Stream<Path> existing = Files.list(raw)) {
+      for (Path file : existing.toList()) {
+        Matcher m = CORPUS_FILE.matcher(file.getFileName().toString());
+        if (!m.matches()) {
+          continue;
+        }
+        have.add(sha256(file));
+        int n = Integer.parseInt(m.group(2));
+        if (m.group(1).equals("inv")) {
+          lastInv = Math.max(lastInv, n);
+        } else {
+          lastScan = Math.max(lastScan, n);
+        }
+      }
+    }
+    var fresh = invoices.stream().filter(i -> !have.contains(i.sha256)).sorted(byYear()).toList();
+    var digital = fresh.stream().filter(i -> i.extension.equals("pdf") && i.hasText).toList();
+    var scans = fresh.stream().filter(i -> !i.hasText).toList();
+
+    System.out.printf("%n== D6: already in data/raw: %d, new in the export: %d%n", have.size(), fresh.size());
+    describe("D6 additions", fresh);
+    int corpus = have.size() + fresh.size();
+    System.out.printf("%ncorpus after --apply: %d (D6 target 150–300)%n", corpus);
+    if (retailOrders > corpus) {
+      System.out.printf(
+          "The order history has %d RETAIL orders but only %d invoices are here: download the"
+              + " missing invoices into a folder and pass it as another <export-dir>.%n",
+          retailOrders, corpus);
+    }
+    if (!apply) {
+      System.out.println("\nDry run: nothing copied. Re-run with --apply to copy.");
+      return;
+    }
+    var manifest = new StringBuilder();
+    Path manifestFile = raw.resolve("_selection.csv");
+    if (!Files.exists(manifestFile)) {
+      manifest.append("file,source,kind,seller,tax,year,pages\n");
+    }
+    for (Invoice inv : digital) {
+      manifest.append(copyOne(raw, inv, "inv-%03d.%s".formatted(++lastInv, inv.extension)));
+    }
+    for (Invoice inv : scans) {
+      manifest.append(copyOne(raw, inv, "scan-%03d.%s".formatted(++lastScan, inv.extension)));
+    }
+    Files.writeString(manifestFile, manifest, StandardCharsets.UTF_8,
+        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    System.out.printf("%nAdded %d invoices and %d scans to data/raw/ (manifest appended).%n",
+        digital.size(), scans.size());
+  }
+
+  private static String copyOne(Path raw, Invoice inv, String name) throws IOException {
+    // No REPLACE_EXISTING: never overwrite a file that may already be labelled (D5).
+    Files.copy(inv.source, raw.resolve(name));
+    return manifestRow(name, inv);
+  }
+
+  private static String manifestRow(String name, Invoice inv) {
+    return String.join(",", name, "\"" + inv.source + "\"", String.valueOf(inv.kind),
+        String.valueOf(inv.seller), String.valueOf(inv.tax), String.valueOf(inv.year),
+        String.valueOf(inv.pages)) + "\n";
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // Output
 
   private static void describe(String label, List<Invoice> invoices) {
@@ -540,9 +697,7 @@ public final class SelectInvoices {
     for (var entry : names.entrySet()) {
       Invoice inv = entry.getKey();
       Files.copy(inv.source, raw.resolve(entry.getValue()), StandardCopyOption.REPLACE_EXISTING);
-      manifest.append(String.join(",", entry.getValue(), "\"" + inv.source + "\"",
-          String.valueOf(inv.kind), String.valueOf(inv.seller), String.valueOf(inv.tax),
-          String.valueOf(inv.year), String.valueOf(inv.pages))).append('\n');
+      manifest.append(manifestRow(entry.getValue(), inv));
     }
     // Private: maps the neutral names back to source paths. Never share or commit it.
     Files.writeString(raw.resolve("_selection.csv"), manifest, StandardCharsets.UTF_8);
@@ -581,33 +736,37 @@ public final class SelectInvoices {
     System.exit(2);
   }
 
-  record Options(Path export, int count, int scans, boolean apply, boolean force) {
+  record Options(
+      List<Path> exports, int count, int scans, boolean all, boolean apply, boolean force) {
 
     static Options parse(String[] args) {
-      Path export = null;
+      var exports = new ArrayList<Path>();
       int count = 20;
       int scans = 5;
+      boolean all = false;
       boolean apply = false;
       boolean force = false;
       for (int i = 0; i < args.length; i++) {
         switch (args[i]) {
           case "--count" -> count = Integer.parseInt(args[++i]);
           case "--scans" -> scans = Integer.parseInt(args[++i]);
+          case "--all" -> all = true;
           case "--apply" -> apply = true;
           case "--force" -> force = true;
           default -> {
-            if (export != null) {
-              throw new IllegalArgumentException("unexpected argument");
+            if (args[i].startsWith("--")) {
+              throw new IllegalArgumentException("unknown option " + args[i]);
             }
-            export = Path.of(args[i]);
+            exports.add(Path.of(args[i]));
           }
         }
       }
-      if (export == null) {
+      if (exports.isEmpty()) {
         throw new IllegalArgumentException(
-            "usage: select-invoices.sh <export-dir> [--count 20] [--scans 5] [--apply] [--force]");
+            "usage: select-invoices.sh <export-dir>... [--count 20] [--scans 5] [--all] [--apply]"
+                + " [--force]");
       }
-      return new Options(export, count, scans, apply, force);
+      return new Options(List.copyOf(exports), count, scans, all, apply, force);
     }
   }
 
