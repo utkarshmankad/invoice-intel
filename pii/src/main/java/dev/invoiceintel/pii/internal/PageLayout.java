@@ -31,11 +31,19 @@ public final class PageLayout {
   /** A vertical gap above a line of more than this many heights ends a block. */
   static final double BLOCK_GAP = 1.8;
 
-  /** The edges by which a line can line up with its block's anchor. */
+  /** The same limit for a centred footer, whose lines are set wider apart. */
+  static final double FOOTER_GAP = 2.4;
+
+  /** Room for a signature between the "For ..." line and its caption, in heights. */
+  static final double SIGNATURE_GAP = 12.0;
+
+  /** How a line can line up with its block's anchor. */
   public enum Alignment {
     LEFT,
     /** Also right-aligned blocks, whose lines all start at different places. */
-    LEFT_OR_RIGHT
+    LEFT_OR_RIGHT,
+    /** Centred lines, as in a page footer. */
+    CENTRE
   }
 
   /**
@@ -58,6 +66,10 @@ public final class PageLayout {
 
     double height() {
       return bottom - top;
+    }
+
+    double middle() {
+      return (left + right) / 2;
     }
   }
 
@@ -141,11 +153,35 @@ public final class PageLayout {
     return blocks;
   }
 
+  /**
+   * Lines that start with {@code start} and whose next line in the same column, at most {@link
+   * #SIGNATURE_GAP} below, starts with one of {@code captions}.
+   */
+  public List<List<Integer>> linesCaptioned(String start, List<String> captions) {
+    var lines = new ArrayList<List<Integer>>();
+    for (int f = 0; f < fragments.size(); f++) {
+      Fragment line = fragments.get(f);
+      if (Labels.prefixEnd(line.text(), start) < 0) {
+        continue;
+      }
+      fragments.stream()
+          .skip(f + 1L)
+          .filter(next -> next.row() != line.row())
+          .filter(next -> aligned(line, next, Alignment.LEFT_OR_RIGHT))
+          .findFirst()
+          .filter(next -> Labels.prefixEnd(next.text(), captions) >= 0)
+          .filter(next -> next.top() - line.bottom() <= SIGNATURE_GAP * line.height())
+          .ifPresent(next -> lines.add(line.words()));
+    }
+    return lines;
+  }
+
   private List<List<Integer>> linesBelow(
       int f, List<String> stops, List<String> bridges, Alignment alignment) {
     Fragment anchor = fragments.get(f);
     var lines = new ArrayList<List<Integer>>();
     Fragment previous = anchor;
+    double maxGap = alignment == Alignment.CENTRE ? FOOTER_GAP : BLOCK_GAP;
     for (int g = f + 1; g < fragments.size(); g++) {
       Fragment next = fragments.get(g);
       if (next.row() == anchor.row() || !aligned(anchor, next, alignment)) {
@@ -155,7 +191,7 @@ public final class PageLayout {
         break;
       }
       double unit = Math.max(previous.height(), next.height());
-      if (next.top() - previous.bottom() > BLOCK_GAP * unit
+      if (next.top() - previous.bottom() > maxGap * unit
           && Labels.prefixEnd(next.text(), bridges) < 0) {
         break;
       }
@@ -192,6 +228,9 @@ public final class PageLayout {
 
   private static boolean aligned(Fragment anchor, Fragment other, Alignment alignment) {
     double tolerance = ALIGN_TOLERANCE * anchor.height();
+    if (alignment == Alignment.CENTRE) {
+      return Math.abs(other.middle() - anchor.middle()) <= tolerance;
+    }
     return Math.abs(other.left() - anchor.left()) <= tolerance
         || (alignment == Alignment.LEFT_OR_RIGHT
             && Math.abs(other.right() - anchor.right()) <= tolerance);

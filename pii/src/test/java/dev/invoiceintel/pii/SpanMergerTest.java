@@ -62,6 +62,35 @@ class SpanMergerTest {
     assertThat(merged).containsExactlyElementsOf(spans(1, expected));
   }
 
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          address starts in seller data  | 0-17 ADDRESS ner             | 10-17 ADDRESS ner
+          name ends in seller data       | 0-6 PERSON ner; 7-9 PERSON b | 0-2 PERSON ner
+          seller words in the middle     | 0-14 ADDRESS ner             | 0-2 ADDRESS ner; 10-14 ADDRESS ner
+          wholly seller data             | 3-9 ADDRESS ner              |
+          fixed-form value is not cut    | 7-14 PHONE re                | 7-14 PHONE re
+          """)
+  void merge_spanAcrossSellerData_hidesOnlyTheRest(String name, String input, String expected) {
+    // The first row needs "aa" to be seller data too.
+    List<TextRange> seller =
+        name.startsWith("address starts")
+            ? List.of(new TextRange(1, 0, 9))
+            : List.of(new TextRange(1, 3, 9));
+
+    assertThat(merger.merge(layer(TEXT), spans(1, input), seller))
+        .containsExactlyElementsOf(spans(1, expected));
+  }
+
+  @Test
+  void merge_sellerDataOnAnotherPage_doesNotCut() {
+    List<PiiSpan> input = spans(1, "0-17 ADDRESS ner");
+
+    assertThat(merger.merge(layer(TEXT), input, List.of(new TextRange(2, 0, 9)))).isEqualTo(input);
+  }
+
   @Test
   void merge_inputOrder_doesNotMatter() {
     List<PiiSpan> input = spans(1, "0-17 ADDRESS ner; 7-9 PHONE re; 3-9 PHONE x; 1-2 PERSON p");

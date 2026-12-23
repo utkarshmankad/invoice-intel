@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -24,6 +25,10 @@ import java.util.TreeSet;
  * of its own type (specs.md §6.1). Spans that merely sit next to each other are not joined. Output
  * spans carry the sorted, distinct names of the contributing detectors joined by {@code +}; like
  * the input, they hold positions and rule names only (PII-8).
+ *
+ * <p>The one exception to "covered stays covered": a {@code PERSON} or {@code ADDRESS} span is cut
+ * at seller data (ADR-39). Side-by-side columns interleave in the text, so NER often finds one
+ * place that runs from the seller's address into the buyer's; only the buyer's part is hidden.
  */
 public final class SpanMerger {
 
@@ -45,6 +50,9 @@ public final class SpanMerger {
           PiiType.PERSON,
           PiiType.ADDRESS);
 
+  /** Free-text types, whose spans can run over from seller data; other types have a fixed form. */
+  private static final Set<PiiType> CUT_AT_SELLER = Set.of(PiiType.PERSON, PiiType.ADDRESS);
+
   private static final Map<PiiType, Integer> RANK = new EnumMap<>(PiiType.class);
 
   static {
@@ -53,16 +61,24 @@ public final class SpanMerger {
     }
   }
 
+  /** Merges {@code spans} found on {@code layer}, for callers that don't tag seller data. */
+  public List<PiiSpan> merge(TextLayer layer, Collection<PiiSpan> spans) {
+    return merge(layer, spans, List.of());
+  }
+
   /**
-   * Merges {@code spans} found on {@code layer}.
+   * Merges {@code spans} found on {@code layer}, cutting names and addresses at seller data.
    *
+   * @param sellerRanges from {@link DocumentContext#sellerRanges}
    * @return non-overlapping spans on whole words, sorted by page and start
    * @throws IllegalArgumentException if a span's page is not in the layer or it ends beyond the
    *     page text
    */
-  public List<PiiSpan> merge(TextLayer layer, Collection<PiiSpan> spans) {
+  public List<PiiSpan> merge(
+      TextLayer layer, Collection<PiiSpan> spans, List<TextRange> sellerRanges) {
     Objects.requireNonNull(layer, "layer");
     Objects.requireNonNull(spans, "spans");
+    Objects.requireNonNull(sellerRanges, "sellerRanges");
     Map<Integer, PageText> pages = new HashMap<>();
     for (TextPage page : layer.pages()) {
       if (pages.put(page.pageNo(), PageText.of(page)) != null) {
@@ -83,12 +99,16 @@ public final class SpanMerger {
     var result = new ArrayList<PiiSpan>();
     byPage.keySet().stream()
         .sorted()
-        .forEach(pageNo -> result.addAll(mergePage(pages.get(pageNo), byPage.get(pageNo))));
+        .forEach(
+            pageNo ->
+                result.addAll(mergePage(pages.get(pageNo), byPage.get(pageNo), sellerRanges)));
     return List.copyOf(result);
   }
 
-  private static List<PiiSpan> mergePage(PageText page, List<PiiSpan> spans) {
+  private static List<PiiSpan> mergePage(
+      PageText page, List<PiiSpan> spans, List<TextRange> sellerRanges) {
     int n = page.wordCount();
+    boolean[] seller = sellerWords(page, sellerRanges);
     PiiType[] label = new PiiType[n];
     // linked[i]: one input span covers both word i and word i + 1.
     boolean[] linked = new boolean[n];
@@ -99,7 +119,11 @@ public final class SpanMerger {
       if (words.length == 0) {
         continue; // only the space between two words: nothing to redact
       }
+      boolean cut = CUT_AT_SELLER.contains(span.type());
       for (int i = words[0]; i <= words[1]; i++) {
+        if (cut && seller[i]) {
+          continue;
+        }
         if (label[i] == null || RANK.get(span.type()) < RANK.get(label[i])) {
           label[i] = span.type();
         }
@@ -130,6 +154,20 @@ public final class SpanMerger {
       i++;
     }
     return merged;
+  }
+
+  /** Which words lie wholly inside a seller range. */
+  private static boolean[] sellerWords(PageText page, List<TextRange> sellerRanges) {
+    boolean[] seller = new boolean[page.wordCount()];
+    for (TextRange range : sellerRanges) {
+      if (range.pageNo() != page.pageNo()) {
+        continue;
+      }
+      for (int w = 0; w < seller.length; w++) {
+        seller[w] |= page.wordStart(w) >= range.start() && page.wordEnd(w) <= range.end();
+      }
+    }
+    return seller;
   }
 
   /** Indexes of the first and last word the span touches, or an empty array if none. */

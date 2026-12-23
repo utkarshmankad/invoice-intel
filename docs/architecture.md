@@ -340,11 +340,15 @@ because marketplaces print the buyer's address right-aligned; a seller block use
 only, because a buyer line taken for seller data would stay readable), up to a fragment starting with a known label or a
 vertical gap above 1.8 heights. Labels match case-insensitively, ignoring spaces and punctuation
 between letters ("BILL ING ADDR ESS"), and must end at a word boundary ("PAN" doesn't match
-"Pankaj"). `SellerBlockTagger` tags "Sold By"/"Seller"/"Supplier" blocks, bridging a gap before
-seller ID lines (PAN, GST, GSTIN, VAT, TIN, CIN, FSSAI); `DocumentContext.of(documentId, layer)`
+"Pankaj"). `SellerBlockTagger` tags "Sold By"/"Seller"/"Supplier"/"Ship From" blocks, bridging a gap before
+seller ID lines (PAN, GST, GSTIN, VAT, TIN, CIN, FSSAI). It also tags (ADR-39) the centred company footer that starts
+with "Regd Office"/"Registered Office" (lines centred on it, gaps up to 2.4 heights, bridging a
+wider gap before Telephone, Phone, Contact, Fax, Email or Website), and a "For ..." line whose next
+line in the column, at most 12 heights below, is "Authorized Signatory". `DocumentContext.of(documentId, layer)`
 stores the result as `sellerRanges` (`TextRange`: page and `[start, end)` of `PageText`), and
-`DocumentContext.isSellerData(span)` is true when a span lies wholly inside one range (a span that
-also covers other text stays, for recall). Filtering of seller spans from all detectors happens
+`DocumentContext.isSellerData(span)` is true when a span lies wholly inside one range. `SpanMerger`
+cuts a `PERSON` or `ADDRESS` span that runs from seller data into other text, so only the rest is
+hidden (ADR-39); spans of other types that cross the edge stay whole, for recall. Filtering of seller spans from all detectors happens
 in `SpanMerger` (M2.4) or the PII stage, not in each detector; `AddressBlockDetector` also drops
 its own seller spans. `AddressBlockDetector` anchors: "Billing Address", "Shipping Address",
 "Delivery Address", "Ship To", "Bill To", "Deliver To", "Issued To"; a block ends at section labels (Order,
@@ -1669,6 +1673,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-36 | Every copy of a detected value is hidden outside seller data (`CopyFinder`), and the leak check ignores a `PERSON` or `ADDRESS` value that is readable in the seller data the model was sent (owner decision 2026-12-23, M5.6) | Better detectors only; hide copies in seller data too; exempt every type; exempt ordinary words by a list | The leak diagnosis of the first M5.6 run found values hidden in one place and readable in another, in passed documents too, which breaks PII-1. All 6 `PII_LEAK` failures involved NER names or places, most also in seller data, which is not PII (§6.1) and which the extraction needs. Limits: short numbers and state names are not spread, so they stay readable; common words an over-eager detector found are now hidden everywhere (PII precision shows the cost); a buyer value equal to seller data no longer fails the document |
 | ADR-37 | The PII scoring step also reports why each expected occurrence was missed, as counts per type and reason; what counts as missed is unchanged (owner decision 2026-12-23, M5.6) | A separate step with its own property; print the missed values; stop counting seller data and state names as missed at once | The recheck after ADR-36 scored 86.9% recall on the 20 labels (target ≥ 99%), and the counts couldn't tell a real leak from text the spec keeps readable. The step already holds the labels, the page text and the spans, so it needs no new command, model call or access to the vault. Limit: the seller reasons rely on the seller tagging itself, so `SELLER_ONLY` is a sign of a mis-tagged block, not proof |
 | ADR-38 | The country ("IN", "India") stays readable at the end of an address line and isn't spread by `CopyFinder` (owner decision 2026-12-24, M5.6); a buyer name found under a heading also marks the same address printed again without one | Keep hiding the country; stop spreading two-letter values; one rule per invoice template | Once right-aligned blocks were found, recall rose from 86.9% to 98.0% but precision fell from 75.0% to 59.7%: 66 of 171 wrong spans were two-letter address spans, the "IN" under each address and copies of it in ordinary text. The country identifies nobody on Indian invoices. The repeated address is wrapped differently, so it is no copy of the labelled one. Limit: a line right under a name that stands alone is hidden even if it isn't an address (recall bias) |
+| ADR-39 | The company footer ("Registered Office" with its contact lines), the "For ..." line above "Authorized Signatory" and "Ship From" blocks are seller data; `PERSON` and `ADDRESS` spans are cut at seller data instead of being hidden whole (owner decision 2026-12-24, M5.6) | Keep hiding them; leave them readable without the leak-check exemption of ADR-36; hide crossing spans whole | Precision was 76.3% on the 20 labels. Of the 81 wrong spans, about 36 were in footers and signature lines, and about 10 ran from the seller's address into the buyer's, because side-by-side columns interleave in the text. Seller details are not PII (§6.1). Limits: a buyer name or place that is also in these parts no longer fails the leak check; a buyer line mistaken for seller data would become readable, so the rules need a fixed heading or caption |
 
 ---
 

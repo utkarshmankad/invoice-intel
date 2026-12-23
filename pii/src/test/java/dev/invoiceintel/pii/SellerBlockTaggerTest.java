@@ -7,6 +7,8 @@ import dev.invoiceintel.common.DocumentId;
 import dev.invoiceintel.text.TextLayer;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Hand-made layouts with made-up values (testing.md); fixture invoices: AddressBlockDetectorTest.
@@ -74,6 +76,89 @@ class SellerBlockTaggerTest {
             Layouts.lineEndingAt(550, 112, "Rohan Fixturekar, 12 Test Lane"));
 
     assertThat(tagged(layer, "Rohan Fixturekar")).isFalse();
+  }
+
+  @Test
+  void tag_shipFromBlock_isTagged() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Ship From :"),
+            Layouts.line(40, 112, "Fixture Warehouse, Jaipur 302001"),
+            Layouts.lineEndingAt(550, 112, "Rohan Fixturekar"),
+            Layouts.line(40, 140, "Rohan Fixturekar, 12 Test Lane"));
+
+    assertThat(tagged(layer, "Fixture Warehouse, Jaipur 302001")).isTrue();
+    assertThat(tagged(layer, "Rohan Fixturekar")).isFalse();
+    assertThat(tagged(layer, "12 Test Lane")).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Regd Office :", "Regd. Office:", "Registered Office :"})
+  void tag_centredCompanyFooter_isTaggedUpToItsContactLines(String anchor) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineCentredAt(297, 688, "Rohan Fixturekar"),
+            Layouts.lineCentredAt(297, 700, anchor + " Fixture Services Private Limited"),
+            Layouts.lineCentredAt(297, 716, "8th Floor, Test Center"),
+            Layouts.lineCentredAt(297, 732, "Pune"),
+            Layouts.lineCentredAt(297, 764, "Telephone : 020 5550 0100"),
+            Layouts.lineCentredAt(297, 776, "Email : help@fixture.example"),
+            Layouts.lineCentredAt(297, 808, "Rohan Kumar Fixturekar"));
+
+    assertThat(tagged(layer, "Fixture Services Private Limited")).isTrue();
+    assertThat(tagged(layer, "8th Floor, Test Center")).isTrue();
+    assertThat(tagged(layer, "Pune")).isTrue();
+    assertThat(tagged(layer, "020 5550 0100")).isTrue();
+    assertThat(tagged(layer, "help@fixture.example")).isTrue();
+    assertThat(tagged(layer, "Rohan Fixturekar")).isFalse();
+    assertThat(tagged(layer, "Rohan Kumar Fixturekar")).isFalse();
+  }
+
+  @Test
+  void tag_footerInAnotherColumn_isNotTagged() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineCentredAt(200, 700, "Registered Office : Fixture Services"),
+            Layouts.lineCentredAt(480, 712, "Rohan Fixturekar"));
+
+    assertThat(tagged(layer, "Fixture Services")).isTrue();
+    assertThat(tagged(layer, "Rohan Fixturekar")).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Authorized Signatory", "Authorised Signatory"})
+  void tag_companyAboveSignature_isTagged(String signature) {
+    TextLayer rightAligned =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 500, "For Demotronics Private Limited :"),
+            Layouts.lineEndingAt(550, 550, signature));
+    TextLayer leftAligned =
+        Layouts.page(
+            Layouts.line(300, 500, "For Demotronics"),
+            Layouts.line(40, 512, "Rohan Fixturekar"),
+            Layouts.line(300, 560, signature));
+
+    assertThat(tagged(rightAligned, "Demotronics Private Limited")).isTrue();
+    assertThat(tagged(leftAligned, "Demotronics")).isTrue();
+    assertThat(tagged(leftAligned, "Rohan Fixturekar")).isFalse();
+  }
+
+  @Test
+  void tag_forLineWithoutSignatureRightBelow_isNotTagged() {
+    TextLayer nothingBelow = Layouts.page(Layouts.line(40, 500, "For Rohan Fixturekar"));
+    TextLayer otherLineBetween =
+        Layouts.page(
+            Layouts.line(40, 500, "For Rohan Fixturekar"),
+            Layouts.line(40, 512, "12 Test Lane"),
+            Layouts.line(40, 560, "Authorized Signatory"));
+    TextLayer farAbove =
+        Layouts.page(
+            Layouts.line(40, 100, "For Rohan Fixturekar"),
+            Layouts.line(40, 560, "Authorized Signatory"));
+
+    assertThat(tagger.tag(nothingBelow)).isEmpty();
+    assertThat(tagger.tag(otherLineBetween)).isEmpty();
+    assertThat(tagger.tag(farAbove)).isEmpty();
   }
 
   @Test

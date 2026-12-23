@@ -42,6 +42,12 @@ final class Layouts {
     return line(right - last.x() - last.w(), y, text);
   }
 
+  /** Like {@link #line}, but the words are centred on {@code centre}. */
+  static Line lineCentredAt(double centre, double y, String text) {
+    Word last = line(0, y, text).words().getLast();
+    return line(centre - (last.x() + last.w()) / 2, y, text);
+  }
+
   /** One page whose words are in position order (top to bottom, left to right), like PDF text. */
   static TextLayer page(Line... lines) {
     List<Word> words =
