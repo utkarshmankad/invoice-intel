@@ -36,7 +36,10 @@ final class BuyerDetails {
   private static final Pattern STATE =
       Pattern.compile("(?i)\\b(?:" + IndianStates.alternation() + ")\\b");
 
-  private static final Pattern PHONE = Pattern.compile("\\d(?:[\\s()./-]{0,3}\\d){9,12}");
+  /** Digits that only spaces or punctuation separate: a phone number, perhaps with others. */
+  private static final Pattern DIGITS = Pattern.compile("\\d(?:[\\s()./-]{0,3}\\d)+");
+
+  private static final Pattern DIGIT_GROUP = Pattern.compile("\\d+");
 
   private static final Pattern EMAIL = Pattern.compile("[^\\s:,;<>]+@[^\\s:,;<>]+");
 
@@ -76,7 +79,12 @@ final class BuyerDetails {
         }
         addName(lines.getFirst(), values, names);
         lines.forEach(line -> addLine(line, values));
-        addPlaces(lines.subList(1, lines.size()), places);
+        String[] first = lines.getFirst().split(",", 2);
+        var address = new ArrayList<String>(lines.subList(1, lines.size()));
+        if (first.length > 1) {
+          address.addFirst(first[1]);
+        }
+        addPlaces(address, places);
       }
     }
     values.removeIf(PiiWords::isTooShort);
@@ -92,11 +100,14 @@ final class BuyerDetails {
         words.add(word);
       }
     }
+    if (PiiWords.isTooShort(name)) {
+      return;
+    }
+    // As printed too: initials and words that canonical() splits up count only there.
+    values.add(name);
+    names.add(Set.copyOf(words));
     if (!words.isEmpty()) {
       values.add(String.join(" ", words));
-    }
-    if (words.size() >= MIN_NAME_WORDS) {
-      names.add(Set.copyOf(words));
     }
   }
 
@@ -109,7 +120,7 @@ final class BuyerDetails {
         values.add(part);
       }
     }
-    phones(line).forEach(values::add);
+    values.addAll(phones(line));
     Matcher email = EMAIL.matcher(line);
     while (email.find()) {
       values.add(email.group());
@@ -142,14 +153,29 @@ final class BuyerDetails {
     }
   }
 
-  private static List<String> phones(String text) {
-    var phones = new ArrayList<String>();
-    Matcher phone = PHONE.matcher(text);
-    while (phone.find()) {
-      String digits = LeakChecker.Haystack.digitsOf(phone.group());
-      phones.add(digits.substring(digits.length() - PHONE_DIGITS));
+  /** Every phone number {@code text} could hold; where one starts is unclear, each candidate. */
+  private static Set<String> phones(String text) {
+    var phones = new HashSet<String>();
+    Matcher run = DIGITS.matcher(text);
+    while (run.find()) {
+      String digits = LeakChecker.Haystack.digitsOf(run.group());
+      addPhone(digits, digits.length() - PHONE_DIGITS, phones);
+      Matcher group = DIGIT_GROUP.matcher(run.group());
+      int start = 0;
+      while (group.find()) {
+        addPhone(digits, start, phones);
+        addPhone(digits, start + 1, phones); // after a leading zero
+        addPhone(digits, start + 2, phones); // after the country code
+        start += group.group().length();
+      }
     }
     return phones;
+  }
+
+  private static void addPhone(String digits, int start, Set<String> phones) {
+    if (start >= 0 && start + PHONE_DIGITS <= digits.length()) {
+      phones.add(digits.substring(start, start + PHONE_DIGITS));
+    }
   }
 
   private static boolean isStreet(String text) {
@@ -160,12 +186,12 @@ final class BuyerDetails {
 
   /** Whether {@code text} holds a phone number or an email address, anyone's. */
   static boolean hasContact(String text) {
-    return PHONE.matcher(text).find() || EMAIL.matcher(text).find();
+    return !phones(text).isEmpty() || EMAIL.matcher(text).find();
   }
 
-  /** Whether no buyer details were found, so nothing can be ruled out as the buyer's. */
-  boolean isEmpty() {
-    return values.isEmpty();
+  /** Whether no buyer name was found, so nothing can be ruled out as the buyer's. */
+  boolean isUnknown() {
+    return names.isEmpty();
   }
 
   /** Whether {@code text} holds the buyer's name, phone, email or a numbered part of the street. */

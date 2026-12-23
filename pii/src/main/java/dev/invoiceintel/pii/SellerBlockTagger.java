@@ -18,7 +18,7 @@ import java.util.stream.Stream;
  * address and IDs are not PII (specs.md §6.1).
  *
  * <p>A "Sold By" block ends where {@link BuyerDetails} start. The other kinds are weaker evidence,
- * so they count only when the document shows the buyer's details and the part doesn't hold any of
+ * so they count only when the document shows the buyer's name and the part doesn't hold any of
  * them. A footer or signature line must also start with the seller's name or a company name, and
  * "Ship From" lines with a phone number or email address never count.
  */
@@ -44,7 +44,7 @@ public final class SellerBlockTagger {
       PageLayout layout = PageLayout.of(page);
       var words = new ArrayList<Integer>();
       soldBy(layout).forEach(block -> words.addAll(wordsUpToBuyer(layout, block, buyer)));
-      if (!buyer.isEmpty()) {
+      if (!buyer.isUnknown()) {
         weakParts(layout, sellers).stream()
             .filter(part -> !buyer.mayBeIn(layout.text(part.words())))
             .forEach(part -> words.addAll(part.sellerWords()));

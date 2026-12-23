@@ -295,6 +295,12 @@ class SellerBlockTaggerTest {
         "Phone: +91 98765 43210      | Telephone : 9876543210",
         "Phone: 9876543210           | Contact : 98765-43210",
         "Email: rohan@buyer.example  | Email : ROHAN@buyer.example",
+        // Two numbers, or a PIN next to the number.
+        "9876543210/9123456780       | Telephone : 9876543210",
+        "9876543210 / 9123456780     | Telephone : 9123456780",
+        "Pune 411001 9876543210      | Telephone : 9876543210",
+        "9876543210 411001           | Telephone : 9876543210",
+        "919876543210                | Telephone : 98765 43210",
       })
   void tag_footerWithBuyersContact_isNotTagged(String buyerLine, String footerLine) {
     TextLayer layer =
@@ -332,6 +338,9 @@ class SellerBlockTaggerTest {
         "Rohan Kumar Fixturekar     | Rohan Fixturekar",
         "Rohan Fixturekar           | Rohan Kumar Fixturekar",
         "Smt Fixturekar             | Fixturekar",
+        // OCR joined the words around a middle initial; a name in another script.
+        "Rohan K Fixturekar         | RohanKFixturekar",
+        "रोहन परीक्षणकर                 | रोहन परीक्षणकर",
       })
   void tag_buyerNameWrittenDifferently_isRecognised(String buyer, String shipFrom) {
     TextLayer layer =
@@ -364,6 +373,31 @@ class SellerBlockTaggerTest {
             DocumentContext.of(DocumentId.random(), layer)
                 .isSellerData(new PiiSpan(1, at, at + 16, PiiType.ADDRESS, "t")))
         .isFalse();
+  }
+
+  @Test
+  void tag_buildingOnTheBuyersNameLine_isRecognised() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(
+                40, 112, "Rohan Fixturekar, Sample Residency, Navi Mumbai, Maharashtra 400701"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Sample Residency"));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @Test
+  void tag_buyerBlockWithoutName_leavesWeakBlocksUntagged() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, "12 Test Lane"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Rohan Fixturekar"));
+
+    assertThat(tagger.tag(layer)).isEmpty();
   }
 
   @Test
