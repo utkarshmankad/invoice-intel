@@ -1,6 +1,6 @@
 # Invoice Intel — Architecture
 
-> Status: Draft v0.1 · Last updated: 2026-11-14
+> Status: Draft v0.1 · Last updated: 2026-12-23
 >
 > This document defines **how** the system is built. Requirements and their IDs
 > (`PII-1`, `VAL-5`, …) come from `specs.md`; every design element below points back to them.
@@ -1034,7 +1034,13 @@ Command examples:
   only, no PII. A `DocumentRunner` returns the extraction, the VAL-8 decision (eval's `Decision`
   mirrors `DecisionOutcome`) and an `LlmUsage` (cost in USD, model IDs, prompt versions summed
   over the document's `llm_call` rows), and tokenizes label invoice/order numbers through
-  `labelToken` (identity by default). `EvalRun` scores each extraction with `FieldMetrics`
+  `labelToken(field, printed)` (identity by default). `ResultsDocumentRunner` does it with
+  `KeysetLabelTokenizer`, which reaches the PII stage's token generator through
+  `pipeline.DocumentNumberTokens` (§4.1, ADR-33): `orderNumber` becomes an `ORDER_NUMBER` token,
+  `invoiceNumber` and `originalInvoiceRef` become `INVOICE_NUMBER` tokens. `eval run --results`
+  reads `TOKEN_KEYSET` from the environment and stops before scoring when it is missing, unless
+  every label is pseudonymized. It must be the keyset the batch ran with; with another one, all
+  these fields count as wrong. `EvalRun` scores each extraction with `FieldMetrics`
   (`DocumentValuesMapper` turns label `fields` and `InvoiceExtraction` into `DocumentValues`).
   Definitions: a document **ran** when `EXTRACTED` or `FAILED` (skipped ones count nowhere but
   the total); it is **correct** when every header field and line item matched its label;
@@ -1584,6 +1590,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-30 | Field corrections and approval (M7.4): corrections are applied by validator field path through the extraction's JSON shape (`extract.FieldCorrections`); `field_correction` gains `extraction_id`, so corrections belong to one extraction; a correction re-runs VAL-1..8 on the corrected extraction and replaces its rule results and decision, the document stays `NEEDS_REVIEW` until `approve` moves it to `REVIEWED`; PII token fields (`invoiceNumber`, `orderNumber`, `originalInvoiceRef`) can't be corrected | Per-field setters in Java; corrections keyed by document only; approval writing a new decision outcome (the `decision` constraint allows the VAL-8 outcomes only); re-tokenizing a typed real value in `pii` | The JSON shape is already the single definition of the extraction (ADR-19), so parsing reuses it and new schema fields need no code; a reprocess must not carry stale corrections onto a new extraction; rule results that match the shown values tell the reviewer whether the edit fixed the check; tokens can't be checked against a masked image and a typed value would be stored in clear. |
 | ADR-31 | Label export writes pseudonymized labels (owner decision 2026-11-14, option A, M7.5): label format v1 gains the optional `pseudonymized` flag; exported labels carry the PII stage's tokens for `invoiceNumber`, `orderNumber` and `originalInvoiceRef` and `piiSpans: []`; the eval compares their token fields untokenized and leaves them out of PII recall/precision; the endpoint answers a ZIP of `<sha256>.json` plus `SKIPPED.txt` for documents a valid label can't hold | Detokenized real-value labels written to a git-ignored folder by an `ApplicationRunner` (B, needs a PII-7 spec change); dropping REV-4 (C); label format v2; exporting tokens without a marker | Reviewed documents hold only tokens and the vault is never exported (PII-7, pii.md), so a faithful printed-value label can't come out of the API; without the marker the eval would tokenize tokens again and every token field would mismatch; one optional key keeps every existing label valid. Trade-off: exported labels outlive no `TOKEN_KEYSET` rotation and add nothing to PII metrics. |
 | ADR-32 | `TaxType` gains `SERVICE_TAX` (owner decision 2026-12-23, D5): pre-GST service invoices print service tax, which is neither VAT nor CST. Swachh Bharat and Krishi Kalyan cess stay `CESS`. The value is additive, so label format v1 and stored extractions stay valid and the format version doesn't change. VAL-6 treats it as a pre-GST type, like VAT and CST. |
+| ADR-33 | The eval tokenizes the printed invoice and order numbers of hand labels itself, with `TOKEN_KEYSET` from its environment, through `pipeline.DocumentNumberTokens` (owner decision 2026-12-23) | The app's eval batch reading the labels and writing their tokens into the result files; `eval` depending on `pii` directly | Keeps ADR-22 and ADR-24 as they are (labels hold printed values, the batch never reads them) and needs no new dependency rule (§4.1 allows `eval` → `pipeline`). A corrected label can be scored again without another paid batch run. Cost: `eval` has the pipeline's libraries on its classpath, and the owner must keep the batch's keyset to score its results. |
 
 ---
 

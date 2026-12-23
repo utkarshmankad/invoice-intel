@@ -3,13 +3,13 @@ package dev.invoiceintel.eval.run;
 import dev.invoiceintel.eval.metrics.fields.DocumentValuesMapper;
 import dev.invoiceintel.eval.metrics.fields.FieldMetrics;
 import dev.invoiceintel.eval.metrics.fields.HeaderField;
+import dev.invoiceintel.eval.metrics.fields.LabelTokenizer;
 import dev.invoiceintel.eval.metrics.fields.LineItemCounts;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.function.UnaryOperator;
 
 /**
  * Runs every document of a dataset through a {@link DocumentRunner}, one after another, and scores
@@ -82,7 +82,7 @@ public final class EvalRun {
    * Printed invoice and order numbers are tokenized with the run's keyset; an exported label's are
    * tokens already, so they are compared as they are (REV-4, ADR-31).
    */
-  static UnaryOperator<String> tokenizer(LabelledDocument document, DocumentRunner runner) {
-    return document.pseudonymized() ? UnaryOperator.identity() : runner::labelToken;
+  static LabelTokenizer tokenizer(LabelledDocument document, DocumentRunner runner) {
+    return document.pseudonymized() ? LabelTokenizer.AS_IS : runner::labelToken;
   }
 }

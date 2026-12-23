@@ -1,6 +1,8 @@
 package dev.invoiceintel.eval.run;
 
 import dev.invoiceintel.common.extraction.InvoiceExtraction;
+import dev.invoiceintel.eval.metrics.fields.HeaderField;
+import dev.invoiceintel.eval.metrics.fields.LabelTokenizer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
@@ -28,9 +30,15 @@ public final class ResultsDocumentRunner implements DocumentRunner {
       JsonMapper.builder().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
 
   private final Path folder;
+  private final LabelTokenizer tokenizer;
 
-  public ResultsDocumentRunner(Path folder) {
+  /**
+   * @param folder the batch's results folder
+   * @param tokenizer gives printed label numbers the tokens the results hold (ADR-33)
+   */
+  public ResultsDocumentRunner(Path folder, LabelTokenizer tokenizer) {
     this.folder = Objects.requireNonNull(folder, "folder");
+    this.tokenizer = Objects.requireNonNull(tokenizer, "tokenizer");
   }
 
   @Override
@@ -51,6 +59,11 @@ public final class ResultsDocumentRunner implements DocumentRunner {
       throw new UncheckedIOException(e);
     }
     return parse(node);
+  }
+
+  @Override
+  public String labelToken(HeaderField field, String printed) {
+    return tokenizer.token(field, printed);
   }
 
   /** Reads one result file; throws {@link IllegalArgumentException} on an unknown shape. */
