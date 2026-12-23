@@ -36,12 +36,19 @@ final class BuyerDetails {
   private static final Pattern STATE =
       Pattern.compile("(?i)\\b(?:" + IndianStates.alternation() + ")\\b");
 
-  /** Digits that only spaces or punctuation separate: a phone number, perhaps with others. */
-  private static final Pattern DIGITS = Pattern.compile("\\d(?:[\\s()./-]{0,3}\\d)+");
+  /**
+   * Digits that only spaces or punctuation separate: a phone number, perhaps with others. The
+   * possessive quantifiers make it loop instead of recursing once per digit, so a long line can't
+   * overflow the stack.
+   */
+  private static final Pattern DIGITS = Pattern.compile("\\d(?:[\\s()./-]{0,3}+\\d)*+");
 
   private static final Pattern DIGIT_GROUP = Pattern.compile("\\d+");
 
-  private static final Pattern EMAIL = Pattern.compile("[^\\s:,;<>]+@[^\\s:,;<>]+");
+  private static final Pattern NOT_EMAIL = Pattern.compile("[\\s:,;<>]+");
+
+  /** Longer runs of digits hold no real number; only their start and end are looked at. */
+  private static final int MAX_RUN = 64;
 
   private static final Pattern FLOOR = Pattern.compile("(?i)\\s*\\w+\\s+floor\\s*");
 
@@ -50,6 +57,44 @@ final class BuyerDetails {
       Set.of(
           "mr", "mrs", "ms", "miss", "dr", "shri", "smt", "name", "private", "pvt", "limited",
           "ltd", "llp", "company", "and", "the", "of");
+
+  /** Words that show a line holds contact details or an address, not a name. */
+  private static final Set<String> NAMELESS =
+      Set.of(
+          "phone",
+          "mobile",
+          "mob",
+          "ph",
+          "tel",
+          "telephone",
+          "contact",
+          "email",
+          "mail",
+          "address",
+          "flat",
+          "house",
+          "plot",
+          "floor",
+          "room",
+          "door",
+          "unit",
+          "building",
+          "tower",
+          "block",
+          "shop",
+          "near",
+          "opp",
+          "opposite",
+          "road",
+          "street",
+          "lane",
+          "nagar",
+          "colony",
+          "sector",
+          "apartment",
+          "apartments",
+          "residency",
+          "society");
 
   private final Set<String> values;
   private final Set<String> places;
@@ -77,10 +122,15 @@ final class BuyerDetails {
         if (lines.isEmpty()) {
           continue;
         }
-        addName(lines.getFirst(), values, names);
         lines.forEach(line -> addLine(line, values));
-        String[] first = lines.getFirst().split(",", 2);
-        var address = new ArrayList<String>(lines.subList(1, lines.size()));
+        // "Name:" can have a line of its own.
+        int at = 0;
+        while (at < lines.size() - 1 && isNameLabel(lines.get(at))) {
+          at++;
+        }
+        addName(lines.get(at), values, names);
+        String[] first = lines.get(at).split(",", 2);
+        var address = new ArrayList<String>(lines.subList(at + 1, lines.size()));
         if (first.length > 1) {
           address.addFirst(first[1]);
         }
@@ -91,21 +141,32 @@ final class BuyerDetails {
     return new BuyerDetails(values, places, names);
   }
 
+  private static boolean isNameLabel(String line) {
+    return NOT_NAMES.containsAll(List.of(LeakChecker.canonical(line).split(" ")));
+  }
+
+  /** Adds the name {@code line} starts with, or nothing if it looks like something else. */
   private static void addName(String line, Set<String> values, Set<Set<String>> names) {
     // The street can follow the name on the same line, after a comma or its first number.
     String name = line.split("[,\\d]", 2)[0];
+    List<String> all = List.of(LeakChecker.canonical(name).split(" "));
+    if (all.stream().anyMatch(NAMELESS::contains)) {
+      return;
+    }
     var words = new LinkedHashSet<String>();
-    for (String word : LeakChecker.canonical(name).split(" ")) {
+    for (String word : all) {
       if (word.length() > 1 && !NOT_NAMES.contains(word)) {
         words.add(word);
       }
     }
-    if (PiiWords.isTooShort(name)) {
+    // canonical() splits words of some scripts into single letters.
+    boolean otherScript = name.codePoints().anyMatch(c -> c > 127 && Character.isLetter(c));
+    if (words.isEmpty() && !otherScript) {
       return;
     }
+    names.add(Set.copyOf(words));
     // As printed too: initials and words that canonical() splits up count only there.
     values.add(name);
-    names.add(Set.copyOf(words));
     if (!words.isEmpty()) {
       values.add(String.join(" ", words));
     }
@@ -121,10 +182,7 @@ final class BuyerDetails {
       }
     }
     values.addAll(phones(line));
-    Matcher email = EMAIL.matcher(line);
-    while (email.find()) {
-      values.add(email.group());
-    }
+    values.addAll(emails(line));
   }
 
   /** Parts without a number, except the state and what follows it, and the city before it. */
@@ -162,7 +220,7 @@ final class BuyerDetails {
       addPhone(digits, digits.length() - PHONE_DIGITS, phones);
       Matcher group = DIGIT_GROUP.matcher(run.group());
       int start = 0;
-      while (group.find()) {
+      while (start < MAX_RUN && group.find()) {
         addPhone(digits, start, phones);
         addPhone(digits, start + 1, phones); // after a leading zero
         addPhone(digits, start + 2, phones); // after the country code
@@ -170,6 +228,14 @@ final class BuyerDetails {
       }
     }
     return phones;
+  }
+
+  private static List<String> emails(String text) {
+    return NOT_EMAIL
+        .splitAsStream(text)
+        .filter(word -> word.indexOf('@') > 0 && word.indexOf('@') < word.length() - 1)
+        .filter(Labels::hasAlnum)
+        .toList();
   }
 
   private static void addPhone(String digits, int start, Set<String> phones) {
@@ -186,7 +252,7 @@ final class BuyerDetails {
 
   /** Whether {@code text} holds a phone number or an email address, anyone's. */
   static boolean hasContact(String text) {
-    return !phones(text).isEmpty() || EMAIL.matcher(text).find();
+    return !phones(text).isEmpty() || !emails(text).isEmpty();
   }
 
   /** Whether no buyer name was found, so nothing can be ruled out as the buyer's. */

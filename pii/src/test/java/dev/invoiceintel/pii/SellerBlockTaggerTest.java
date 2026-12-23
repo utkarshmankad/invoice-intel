@@ -2,9 +2,11 @@ package dev.invoiceintel.pii;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import dev.invoiceintel.common.DocumentId;
 import dev.invoiceintel.text.TextLayer;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -389,11 +391,53 @@ class SellerBlockTaggerTest {
   }
 
   @Test
-  void tag_buyerBlockWithoutName_leavesWeakBlocksUntagged() {
+  void tag_labelAboveTheBuyersName_isSkipped() {
     TextLayer layer =
         Layouts.page(
             Layouts.line(40, 100, "Bill To :"),
-            Layouts.line(40, 112, "12 Test Lane"),
+            Layouts.line(40, 112, "Name:"),
+            Layouts.line(40, 124, "Rohan Fixturekar"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Fixture Warehouse"),
+            Layouts.lineEndingAt(550, 500, "For Rohan Fixturekar Ltd"),
+            Layouts.lineEndingAt(550, 550, "Authorized Signatory"));
+
+    assertThat(tagged(layer, "Fixture Warehouse")).isTrue();
+    assertThat(tagged(layer, "For Rohan Fixturekar Ltd")).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1", "1 ", "a.", "a@", "@"})
+  void tag_veryLongLine_isHandled(String repeated) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, "Rohan Fixturekar"),
+            Layouts.line(40, 124, repeated.repeat(100_000)),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Fixture Warehouse"));
+
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(20), () -> assertThat(tagged(layer, "Fixture Warehouse")).isTrue());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "12 Test Lane",
+        "Flat 12 Test Lane",
+        "Test Road",
+        "Name:",
+        "Mr.",
+        "Phone: 9876543210",
+        "Email: someone@buyer.example",
+        "R K"
+      })
+  void tag_buyerBlockWithoutName_leavesWeakBlocksUntagged(String firstLine) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, firstLine),
             Layouts.line(40, 200, "Ship From :"),
             Layouts.line(40, 212, "Rohan Fixturekar"));
 
