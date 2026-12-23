@@ -229,7 +229,7 @@ product descriptions are **not** PII for this system and are preserved.
 | VAL-3 | `subtotal + totalTax (+ charges) ≈ grandTotal`. |
 | VAL-4 | GSTIN format and checksum valid; state code in GSTIN consistent with seller state. |
 | VAL-5 | Intra-state supply ⇒ CGST + SGST; inter-state ⇒ IGST (based on seller state vs place of supply). |
-| VAL-6 | Invoices dated before 2017-07-01 must not carry GST fields; after, must not carry VAT/CST. |
+| VAL-6 | Invoices dated before 2017-07-01 must not carry GST fields; after, must not carry VAT/CST/service tax. |
 | VAL-7 | `amountInWords`, when present, matches `grandTotal`. |
 | VAL-8 | Each document receives a decision: `AUTO_APPROVED`, `NEEDS_REVIEW`, or `FAILED`, with reasons. |
 
@@ -354,4 +354,4 @@ revision is recorded in this document.
 | 0.1 | 2026-10-28 | Initial draft. |
 | 0.2 | 2026-10-28 | Local-first execution with remote LLM APIs (§8.2). Fly.io deployment planned as Phase 2. PII-1 tightened to cover all remote LLM APIs. Added NFR-10 to NFR-12 and risks R8, R9. |
 | 0.3 | 2026-10-28 | Added NFR-13: trunk-based development with CI merge gates (coverage ≥ 85%, unit, integration, security, smoke, performance), requested by the owner. |
-| 0.4 | 2026-12-23 | §5.2: added `SERVICE_TAX` to the `taxLines[]` types, for pre-GST service invoices (owner decision, found while labelling D5). |
+| 0.4 | 2026-12-23 | §5.2: added `SERVICE_TAX` to the `taxLines[]` types, for pre-GST service invoices (owner decision, found while labelling D5). VAL-6 rejects it on invoices dated 2017-07-01 or later, like VAT/CST (owner decision). |

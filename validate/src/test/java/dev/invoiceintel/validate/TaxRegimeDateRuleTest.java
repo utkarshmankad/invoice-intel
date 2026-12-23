@@ -60,6 +60,8 @@ class TaxRegimeDateRuleTest {
     "2017-07-01, UTGST, PASS",
     "2017-07-01, VAT, FAIL",
     "2017-07-01, CST, FAIL",
+    "2017-07-01, SERVICE_TAX, FAIL",
+    "2017-07-01, SERVICE_TAX CESS, FAIL",
     "2017-07-01, IGST CST, FAIL",
     // next to the boundary
     "2017-06-29, SGST, FAIL",
@@ -143,7 +145,7 @@ class TaxRegimeDateRuleTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"CGST SGST", "VAT", "CST", "IGST"})
+  @ValueSource(strings = {"CGST SGST", "VAT", "CST", "SERVICE_TAX", "IGST"})
   void missingDate_withEraSpecificTax_warns(String types) {
     RuleResult result = rule.check(extraction(null, null, taxTypes(types)), CONTEXT);
 
