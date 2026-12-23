@@ -92,7 +92,9 @@ public final class RunReport {
     md.append(
         "\nRates are over documents the runner ran (extracted or failed); field metrics over"
             + " extracted documents. A document is correct when every header field and line item"
-            + " matches its label. Latency is the runner's wall time per document.\n");
+            + " matches its label. Latency is the runner's wall time per document."
+            + " sellerAddress is compared without punctuation, spacing or a country at the end"
+            + " (ADR-40).\n");
     md.append("\n## Field accuracy\n\n| Field | Correct | Total | Accuracy |\n|---|---|---|---|\n");
     for (HeaderField field : HeaderField.values()) {
       FieldCounts counts = summary.perField().get(field);

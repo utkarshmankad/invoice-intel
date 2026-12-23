@@ -13,6 +13,14 @@ public final class ValueComparison {
   private static final Pattern WHITESPACE =
       Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
 
+  /** Anything that is not part of a word or number; combining marks belong to their letter. */
+  private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{M}\\p{N}]+");
+
+  /** A separator between two digits: dropping it would join two numbers into another one. */
+  private static final Pattern BETWEEN_NUMBERS = Pattern.compile("(?<=\\p{N}) (?=\\p{N})");
+
+  private static final Pattern COUNTRY_AT_END = Pattern.compile(" (?:in|india)$");
+
   private ValueComparison() {}
 
   /**
@@ -28,6 +36,7 @@ public final class ValueComparison {
     }
     return switch (kind) {
       case TEXT -> normalizeText(e).equals(normalizeText(a));
+      case ADDRESS -> addressesMatch(e, a);
       case TOKEN -> e.equals(a);
       case DATE -> datesMatch(e, a);
       case AMOUNT -> amountsMatch(e, a);
@@ -37,6 +46,20 @@ public final class ValueComparison {
   /** Trims, collapses runs of whitespace to one space and lower-cases (locale-independent). */
   public static String normalizeText(String value) {
     return WHITESPACE.matcher(value.strip()).replaceAll(" ").toLowerCase(Locale.ROOT);
+  }
+
+  private static boolean addressesMatch(String e, String a) {
+    String expected = normalizeAddress(e);
+    return expected.isEmpty()
+        ? normalizeText(e).equals(normalizeText(a))
+        : expected.equals(normalizeAddress(a));
+  }
+
+  /** The words and numbers only, without spacing or a country at the end (ADR-40). */
+  private static String normalizeAddress(String value) {
+    String words = SEPARATORS.matcher(value.toLowerCase(Locale.ROOT)).replaceAll(" ").strip();
+    String withoutCountry = COUNTRY_AT_END.matcher(words).replaceFirst("");
+    return BETWEEN_NUMBERS.matcher(withoutCountry).replaceAll("|").replace(" ", "");
   }
 
   private static boolean datesMatch(String e, String a) {

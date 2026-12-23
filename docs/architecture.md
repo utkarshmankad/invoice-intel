@@ -1069,7 +1069,8 @@ Command examples:
   ```bash
   ./gradlew :app:bootRun --args='--spring.profiles.active=local --jobrunr.background-job-server.enabled=false --invoice-intel.leak-diagnosis.output=data/eval-results'
   ```
-- Metrics (EVAL-2): per-field exact match (normalized), line-item F1 (match on description
+- Metrics (EVAL-2): per-field exact match (normalized; `sellerAddress` also without punctuation,
+  spacing or a country at the end, ADR-40), line-item F1 (match on description
   similarity + amount), straight-through rate, false auto-approval rate, PII recall/precision
   (span overlap ≥ 50%), cost per document, p50/p95 latency.
 - PII recall/precision (M5.4, `dev.invoiceintel.pipeline.piiscore`, moved from `eval` by ADR-34): `SpanLocator` turns each
@@ -1354,7 +1355,9 @@ unique line numbers, no repeated spans and the file name.
 
 - **`fields`** is the extraction schema (§6.5) as plain values, with no confidence, source or
   evidence. Every key is present. `null` means the document doesn't show the value; the eval
-  scores a null label against a non-null extraction as a mismatch. Only `documentClass`,
+  scores a null label against a non-null extraction as a mismatch. `subtotal` is the exception:
+  it is the sum of the lines' `netAmount`s (spec §5.1) even when no subtotal is printed, and null
+  only when a line shows no net amount. Only `documentClass`,
   `currency`, `grandTotal` and a non-empty `lineItems` (each with `lineNo`, `chargeType`,
   `description`, `lineTotal`) are required to be non-null. `taxLines` is empty when a line
   shows no tax.
@@ -1680,6 +1683,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-37 | The PII scoring step also reports why each expected occurrence was missed, as counts per type and reason; what counts as missed is unchanged (owner decision 2026-12-23, M5.6) | A separate step with its own property; print the missed values; stop counting seller data and state names as missed at once | The recheck after ADR-36 scored 86.9% recall on the 20 labels (target ≥ 99%), and the counts couldn't tell a real leak from text the spec keeps readable. The step already holds the labels, the page text and the spans, so it needs no new command, model call or access to the vault. Limit: the seller reasons rely on the seller tagging itself, so `SELLER_ONLY` is a sign of a mis-tagged block, not proof |
 | ADR-38 | The country ("IN", "India") stays readable at the end of an address line and isn't spread by `CopyFinder` (owner decision 2026-12-24, M5.6); a buyer name found under a heading also marks the same address printed again without one | Keep hiding the country; stop spreading two-letter values; one rule per invoice template | Once right-aligned blocks were found, recall rose from 86.9% to 98.0% but precision fell from 75.0% to 59.7%: 66 of 171 wrong spans were two-letter address spans, the "IN" under each address and copies of it in ordinary text. The country identifies nobody on Indian invoices. The repeated address is wrapped differently, so it is no copy of the labelled one. Limit: a line right under a name that stands alone is hidden even if it isn't an address (recall bias) |
 | ADR-39 | The company footer ("Registered Office" with its contact lines), the "For ..." line above "Authorized Signatory" and "Ship From" blocks are seller data; `PERSON` and `ADDRESS` spans are cut at seller data instead of being hidden whole (owner decision 2026-12-24, M5.6) | Keep hiding them; leave them readable without the leak-check exemption of ADR-36; hide crossing spans whole | Precision was 76.3% on the 20 labels. Of the 81 wrong spans, about 36 were in footers and signature lines, and about 10 ran from the seller's address into the buyer's, because side-by-side columns interleave in the text. Seller details are not PII (§6.1). Limits: a buyer name or place that is also in these parts no longer fails the leak check; a buyer line mistaken for seller data would become readable, so the rules need a fixed heading or caption, and a part that holds the buyer's name, contact details or address parts is never seller data, nor is any such part when no buyer name is found (fail closed). A "Ship From" block shows no company name, so only its heading and the absence of buyer details speak for it: a second address of the buyer there, with no name, would stay readable |
+| ADR-40 | The eval compares `sellerAddress` without punctuation, spacing or a country ("IN", "India") at the end; every word and number must still match, in order, and two numbers are never joined (owner decision 2026-12-24, M5.6) | Keep the exact match; count shared words above a threshold; also ignore a seller name in front | In the M5.6 run 17 of 20 addresses counted as wrong, but 7 differed only in punctuation or spacing and up to 4 only in the country. A threshold would hide missing words, and a seller name in the address is a real difference. Accuracy figures from before and after this change aren't comparable |
 
 ---
 

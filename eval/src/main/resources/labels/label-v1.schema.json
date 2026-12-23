@@ -55,7 +55,7 @@
     },
     "optionalDecimal": { "oneOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }] },
     "fields": {
-      "description": "The extraction schema (architecture.md §6.5) as plain values: no confidence, source or evidence. Every key is present; null means the document doesn't show the value.",
+      "description": "The extraction schema (architecture.md §6.5) as plain values: no confidence, source or evidence. Every key is present; null means the document doesn't show the value. Exception: subtotal is the sum of the line items' netAmounts even when it isn't printed, null only when a line has no netAmount.",
       "type": "object",
       "additionalProperties": false,
       "required": [
