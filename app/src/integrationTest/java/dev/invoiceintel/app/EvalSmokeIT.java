@@ -7,6 +7,7 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMoc
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import dev.invoiceintel.app.config.PiiKeyEnvironment;
 import dev.invoiceintel.app.eval.EvalBatch;
 import dev.invoiceintel.common.fixtures.InvoiceType;
 import dev.invoiceintel.common.fixtures.LineItem;
@@ -14,6 +15,8 @@ import dev.invoiceintel.common.fixtures.SyntheticInvoice;
 import dev.invoiceintel.common.fixtures.SyntheticInvoiceGenerator;
 import dev.invoiceintel.eval.cli.EvalCli;
 import dev.invoiceintel.eval.cli.GitSha;
+import dev.invoiceintel.eval.metrics.fields.HeaderField;
+import dev.invoiceintel.eval.run.KeysetLabelTokenizer;
 import dev.invoiceintel.eval.run.StubDocumentRunner;
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,6 +41,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -75,6 +79,8 @@ class EvalSmokeIT {
   private static final long UNRUN_SEED = 5916L;
 
   @Autowired EvalBatch batch;
+  @Autowired PiiKeyEnvironment piiKeys;
+  @Autowired JdbcClient jdbc;
 
   @TempDir Path originals;
   @TempDir Path labels;
@@ -98,6 +104,8 @@ class EvalSmokeIT {
   void evalPath_syntheticDataset_batchThenRunThenCompareWriteReports() throws IOException {
     stubModel(extractionJson());
     List<String> labelledValues = new ArrayList<>();
+    List<String> labelTokens = new ArrayList<>();
+    KeysetLabelTokenizer tokenizer = KeysetLabelTokenizer.fromEnvironment(piiKeys.variables());
     for (Map.Entry<InvoiceType, Long> original : ORIGINALS) {
       SyntheticInvoice invoice =
           SyntheticInvoiceGenerator.generate(original.getKey(), original.getValue());
@@ -105,6 +113,8 @@ class EvalSmokeIT {
       Files.write(originals.resolve(original.getValue() + ".pdf"), pdf);
       writeLabel(sha256(pdf), invoice);
       labelledValues.add(invoice.invoiceNumber());
+      labelTokens.add(tokenizer.token(HeaderField.INVOICE_NUMBER, invoice.invoiceNumber()));
+      labelTokens.add(tokenizer.token(HeaderField.ORDER_NUMBER, invoice.orderNumber()));
     }
     SyntheticInvoice unrun =
         SyntheticInvoiceGenerator.generate(InvoiceType.GST_TAX_INVOICE, UNRUN_SEED);
@@ -113,12 +123,16 @@ class EvalSmokeIT {
     EvalBatch.Summary summary = batch.run(originals, results);
 
     assertThat(summary).isEqualTo(new EvalBatch.Summary(ORIGINALS.size(), 0));
+    // The eval gives a label's printed numbers the tokens the PII stage stored for them (ADR-33).
+    assertThat(jdbc.sql("SELECT token FROM pii_vault").query(String.class).list())
+        .containsAll(labelTokens);
 
     StringWriter out = new StringWriter();
     StringWriter err = new StringWriter();
     EvalCli cli =
         new EvalCli(
             (strategy, model) -> new StubDocumentRunner(),
+            () -> KeysetLabelTokenizer.fromEnvironment(piiKeys.variables()),
             () -> GitSha.UNKNOWN,
             Clock.systemUTC(),
             new PrintWriter(out, true),
@@ -171,6 +185,7 @@ class EvalSmokeIT {
     EvalCli compareCli =
         new EvalCli(
             (strategy, model) -> new StubDocumentRunner(),
+            () -> KeysetLabelTokenizer.fromEnvironment(piiKeys.variables()),
             () -> GitSha.UNKNOWN,
             Clock.systemUTC(),
             new PrintWriter(compared, true),

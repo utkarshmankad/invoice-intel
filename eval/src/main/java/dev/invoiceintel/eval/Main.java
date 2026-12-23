@@ -2,6 +2,7 @@ package dev.invoiceintel.eval;
 
 import dev.invoiceintel.eval.cli.EvalCli;
 import dev.invoiceintel.eval.cli.GitSha;
+import dev.invoiceintel.eval.run.KeysetLabelTokenizer;
 import dev.invoiceintel.eval.run.StubDocumentRunner;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
@@ -27,6 +28,7 @@ public final class Main {
     EvalCli cli =
         new EvalCli(
             (strategy, model) -> new StubDocumentRunner(),
+            () -> KeysetLabelTokenizer.fromEnvironment(System.getenv()),
             GitSha::current,
             Clock.systemUTC(),
             out,

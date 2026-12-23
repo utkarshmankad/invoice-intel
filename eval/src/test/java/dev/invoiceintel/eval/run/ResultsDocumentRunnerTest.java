@@ -3,6 +3,8 @@ package dev.invoiceintel.eval.run;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.invoiceintel.eval.metrics.fields.HeaderField;
+import dev.invoiceintel.eval.metrics.fields.LabelTokenizer;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -13,6 +15,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class ResultsDocumentRunnerTest {
 
@@ -40,7 +43,7 @@ class ResultsDocumentRunnerTest {
             "extraction",
             LabelExtractions.from(document.label())));
 
-    DocumentResult result = new ResultsDocumentRunner(results).run(document);
+    DocumentResult result = new ResultsDocumentRunner(results, LabelTokenizer.AS_IS).run(document);
 
     assertThat(result.status()).isEqualTo(DocumentResult.Status.EXTRACTED);
     assertThat(result.decision()).contains(Decision.AUTO_APPROVED);
@@ -63,7 +66,7 @@ class ResultsDocumentRunnerTest {
     failed.put("extraction", null);
     writeResult(document.sha256(), failed);
 
-    DocumentResult result = new ResultsDocumentRunner(results).run(document);
+    DocumentResult result = new ResultsDocumentRunner(results, LabelTokenizer.AS_IS).run(document);
 
     assertThat(result.status()).isEqualTo(DocumentResult.Status.FAILED);
     assertThat(result.decision()).contains(Decision.FAILED);
@@ -74,7 +77,8 @@ class ResultsDocumentRunnerTest {
   @Test
   void run_noResultFile_isSkipped() {
     DocumentResult result =
-        new ResultsDocumentRunner(results).run(document(SyntheticDataset.TAX_INVOICE));
+        new ResultsDocumentRunner(results, LabelTokenizer.AS_IS)
+            .run(document(SyntheticDataset.TAX_INVOICE));
 
     assertThat(result.status()).isEqualTo(DocumentResult.Status.SKIPPED);
     assertThat(result.latencyMs()).isEmpty();
@@ -85,7 +89,7 @@ class ResultsDocumentRunnerTest {
     LabelledDocument document = document(SyntheticDataset.TAX_INVOICE);
     writeResult(document.sha256(), Map.of("status", "MAYBE"));
 
-    assertThatThrownBy(() -> new ResultsDocumentRunner(results).run(document))
+    assertThatThrownBy(() -> new ResultsDocumentRunner(results, LabelTokenizer.AS_IS).run(document))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -94,7 +98,7 @@ class ResultsDocumentRunnerTest {
     LabelledDocument document = document(SyntheticDataset.TAX_INVOICE);
     writeResult(document.sha256(), Map.of("status", "EXTRACTED", "decision", "NEEDS_REVIEW"));
 
-    assertThatThrownBy(() -> new ResultsDocumentRunner(results).run(document))
+    assertThatThrownBy(() -> new ResultsDocumentRunner(results, LabelTokenizer.AS_IS).run(document))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -121,7 +125,8 @@ class ResultsDocumentRunnerTest {
         Map.of("status", "FAILED", "error", "VALIDATE EXTRACTION_MISSING", "latencyMs", 7));
 
     List<DocumentRecord> records =
-        EvalRun.execute(documents, new ResultsDocumentRunner(results)).records();
+        EvalRun.execute(documents, new ResultsDocumentRunner(results, LabelTokenizer.AS_IS))
+            .records();
 
     assertThat(records.get(0).latencyMs()).isEqualTo(9000);
     assertThat(records.get(0).scored()).isTrue();
@@ -142,8 +147,44 @@ class ResultsDocumentRunnerTest {
   }
 
   @Test
+  void execute_resultsHoldTokens_printedLabelNumbersMatch() throws IOException {
+    LabelledDocument document = document(SyntheticDataset.TAX_INVOICE);
+    KeysetLabelTokenizer tokenizer = KeysetLabelTokenizer.fromEnvironment(TestTokenKeyset.env());
+    ObjectNode pseudonymized = (ObjectNode) document.label().deepCopy();
+    ObjectNode fields = (ObjectNode) pseudonymized.get("fields");
+    for (HeaderField field : List.of(HeaderField.INVOICE_NUMBER, HeaderField.ORDER_NUMBER)) {
+      String printed = fields.get(field.labelKey()).stringValue();
+      fields.put(field.labelKey(), tokenizer.token(field, printed));
+    }
+    writeResult(
+        document.sha256(),
+        Map.of(
+            "status",
+            "EXTRACTED",
+            "decision",
+            "NEEDS_REVIEW",
+            "extraction",
+            LabelExtractions.from(pseudonymized)));
+
+    DocumentRecord withKeyset =
+        EvalRun.execute(List.of(document), new ResultsDocumentRunner(results, tokenizer))
+            .records()
+            .getFirst();
+    DocumentRecord printedOnly =
+        EvalRun.execute(List.of(document), new ResultsDocumentRunner(results, LabelTokenizer.AS_IS))
+            .records()
+            .getFirst();
+
+    assertThat(withKeyset.mismatchedFields()).isEmpty();
+    // What every run reported before labels were tokenized.
+    assertThat(printedOnly.mismatchedFields())
+        .containsExactlyInAnyOrder(HeaderField.INVOICE_NUMBER, HeaderField.ORDER_NUMBER);
+  }
+
+  @Test
   void name_isResults() {
-    assertThat(new ResultsDocumentRunner(results).name()).isEqualTo(ResultsDocumentRunner.NAME);
+    assertThat(new ResultsDocumentRunner(results, LabelTokenizer.AS_IS).name())
+        .isEqualTo(ResultsDocumentRunner.NAME);
   }
 
   private LabelledDocument document(String sha256) {

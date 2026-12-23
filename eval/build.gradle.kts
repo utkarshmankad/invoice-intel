@@ -5,6 +5,8 @@ plugins {
 
 dependencies {
     api(project(":common"))
+    // Tokens for the printed numbers in labels (architecture.md §4.1, §9.2, ADR-33).
+    implementation(project(":pipeline"))
     // Label files are JSON (architecture.md §9.2).
     implementation(libs.jackson.databind)
     // The eval CLI (architecture.md §3, §6.9).

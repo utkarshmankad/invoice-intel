@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.UnaryOperator;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -30,13 +29,13 @@ public final class DocumentValuesMapper {
    * @param tokenizer turns a printed invoice or order number into the PII stage's token; applied to
    *     the {@link HeaderField.Kind#TOKEN} fields that aren't null
    */
-  public static DocumentValues fromLabel(JsonNode label, UnaryOperator<String> tokenizer) {
+  public static DocumentValues fromLabel(JsonNode label, LabelTokenizer tokenizer) {
     JsonNode fields = label.get("fields");
     Map<HeaderField, String> header = new EnumMap<>(HeaderField.class);
     for (HeaderField field : HeaderField.values()) {
       String value = text(fields.get(field.labelKey()));
       if (value != null && field.kind() == HeaderField.Kind.TOKEN) {
-        value = tokenizer.apply(value);
+        value = tokenizer.token(field, value);
       }
       header.put(field, value);
     }

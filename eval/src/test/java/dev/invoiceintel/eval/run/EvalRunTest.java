@@ -43,7 +43,8 @@ class EvalRunTest {
   void tokenizer_printedLabel_usesRunnerKeyset() {
     LabelledDocument document = Dataset.load(SyntheticDataset.write(dir)).documents().get(0);
 
-    assertThat(EvalRun.tokenizer(document, prefixing()).apply("A-1")).isEqualTo("tok:A-1");
+    assertThat(EvalRun.tokenizer(document, prefixing()).token(HeaderField.ORDER_NUMBER, "A-1"))
+        .isEqualTo("tok:A-1");
   }
 
   @Test
@@ -54,7 +55,8 @@ class EvalRunTest {
     var exported = new LabelledDocument(printed.sha256(), printed.synthetic(), label);
 
     assertThat(exported.pseudonymized()).isTrue();
-    assertThat(EvalRun.tokenizer(exported, prefixing()).apply("tok:A-1")).isEqualTo("tok:A-1");
+    assertThat(EvalRun.tokenizer(exported, prefixing()).token(HeaderField.ORDER_NUMBER, "tok:A-1"))
+        .isEqualTo("tok:A-1");
   }
 
   private static DocumentRunner prefixing() {
@@ -70,7 +72,7 @@ class EvalRunTest {
       }
 
       @Override
-      public String labelToken(String printed) {
+      public String labelToken(HeaderField field, String printed) {
         return "tok:" + printed;
       }
     };
@@ -149,7 +151,7 @@ class EvalRunTest {
           }
 
           @Override
-          public String labelToken(String printed) {
+          public String labelToken(HeaderField field, String printed) {
             return "TOKEN_" + printed.length();
           }
         };

@@ -1,10 +1,12 @@
 package dev.invoiceintel.eval.cli;
 
+import dev.invoiceintel.eval.metrics.fields.LabelTokenizer;
 import dev.invoiceintel.eval.run.Dataset;
 import dev.invoiceintel.eval.run.DocumentRecord;
 import dev.invoiceintel.eval.run.DocumentResult;
 import dev.invoiceintel.eval.run.DocumentRunner;
 import dev.invoiceintel.eval.run.EvalRun;
+import dev.invoiceintel.eval.run.LabelledDocument;
 import dev.invoiceintel.eval.run.ReconciliationCounts;
 import dev.invoiceintel.eval.run.ResultsDocumentRunner;
 import dev.invoiceintel.eval.run.RunConfig;
@@ -61,21 +63,28 @@ public final class EvalCli {
       DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.ROOT).withZone(ZoneOffset.UTC);
 
   private final RunnerFactory runners;
+  private final Supplier<LabelTokenizer> labelTokenizer;
   private final Supplier<String> gitSha;
   private final Clock clock;
   private final PrintWriter out;
   private final PrintWriter err;
 
+  /**
+   * @param labelTokenizer called only when {@code --results} scores printed labels; throws {@link
+   *     IllegalStateException} with a printable message when no keyset is available
+   */
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP2",
       justification = "The CLI prints to the caller's writers by design")
   public EvalCli(
       RunnerFactory runners,
+      Supplier<LabelTokenizer> labelTokenizer,
       Supplier<String> gitSha,
       Clock clock,
       PrintWriter out,
       PrintWriter err) {
     this.runners = runners;
+    this.labelTokenizer = labelTokenizer;
     this.gitSha = gitSha;
     this.clock = clock;
     this.out = out;
@@ -189,8 +198,22 @@ public final class EvalCli {
       err.println(e.getMessage());
       return FAILED;
     }
-    DocumentRunner runner =
-        results == null ? runners.create(strategyName, model) : new ResultsDocumentRunner(results);
+    DocumentRunner runner;
+    if (results == null) {
+      runner = runners.create(strategyName, model);
+    } else {
+      LabelTokenizer tokenizer = LabelTokenizer.AS_IS;
+      if (!data.documents().stream().allMatch(LabelledDocument::pseudonymized)) {
+        try {
+          tokenizer = labelTokenizer.get();
+        } catch (IllegalStateException e) {
+          err.println(
+              e.getMessage() + "; scoring printed labels needs the keyset the batch ran with");
+          return FAILED;
+        }
+      }
+      runner = new ResultsDocumentRunner(results, tokenizer);
+    }
     EvalRun.Result result = EvalRun.execute(data.documents(), runner);
     List<DocumentRecord> records = result.records();
     RunConfig config =

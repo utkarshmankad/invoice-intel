@@ -10,6 +10,7 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import dev.invoiceintel.app.eval.EvalBatch;
 import dev.invoiceintel.common.fixtures.InvoiceType;
 import dev.invoiceintel.common.fixtures.SyntheticInvoiceGenerator;
+import dev.invoiceintel.eval.metrics.fields.LabelTokenizer;
 import dev.invoiceintel.eval.run.DocumentResult;
 import dev.invoiceintel.eval.run.LabelledDocument;
 import dev.invoiceintel.eval.run.ReconciliationCounts;
@@ -110,7 +111,7 @@ class EvalBatchIT {
 
     // The eval side reads the same files (contract between app and eval).
     DocumentResult replayed =
-        new ResultsDocumentRunner(output)
+        new ResultsDocumentRunner(output, LabelTokenizer.AS_IS)
             .run(new LabelledDocument(first, true, JSON.createObjectNode()));
     assertThat(replayed.status()).isEqualTo(DocumentResult.Status.EXTRACTED);
     assertThat(replayed.latencyMs()).isPresent();
@@ -130,7 +131,7 @@ class EvalBatchIT {
     assertThat(result.path("error").asString()).startsWith("EXTRACT ");
     assertThat(result.path("extraction").isNull()).isTrue();
     DocumentResult replayed =
-        new ResultsDocumentRunner(output)
+        new ResultsDocumentRunner(output, LabelTokenizer.AS_IS)
             .run(new LabelledDocument(sha256, true, JSON.createObjectNode()));
     assertThat(replayed.status()).isEqualTo(DocumentResult.Status.FAILED);
     assertThat(replayed.error()).startsWith("EXTRACT ");

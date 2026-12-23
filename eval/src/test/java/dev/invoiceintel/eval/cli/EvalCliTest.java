@@ -2,6 +2,7 @@ package dev.invoiceintel.eval.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.invoiceintel.eval.metrics.fields.LabelTokenizer;
 import dev.invoiceintel.eval.run.FixtureDocumentRunner;
 import dev.invoiceintel.eval.run.RunDirectory;
 import dev.invoiceintel.eval.run.StubDocumentRunner;
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,6 +33,8 @@ class EvalCliTest {
   private final StringWriter err = new StringWriter();
   private final List<String> created = new ArrayList<>();
 
+  private Supplier<LabelTokenizer> labelTokenizer = () -> LabelTokenizer.AS_IS;
+
   private final EvalCli cli =
       new EvalCli(
           (strategy, model) -> {
@@ -39,6 +43,7 @@ class EvalCliTest {
                 ? new FixtureDocumentRunner()
                 : new StubDocumentRunner();
           },
+          () -> labelTokenizer.get(),
           () -> GIT_SHA,
           Clock.fixed(NOW, ZoneOffset.UTC),
           new PrintWriter(out, true),
@@ -304,6 +309,33 @@ class EvalCliTest {
     assertThat(code).isEqualTo(EvalCli.FAILED);
     assertThat(err.toString()).contains("reconciliation.json");
     assertThat(dir.resolve("reports/bad")).doesNotExist();
+  }
+
+  @Test
+  void run_resultsWithoutKeyset_failsBeforeWritingARun() throws IOException {
+    Path dataset = SyntheticDataset.write(dir.resolve("labels"));
+    Path results = Files.createDirectories(dir.resolve("results"));
+    labelTokenizer =
+        () -> {
+          throw new IllegalStateException("TOKEN_KEYSET is not set");
+        };
+
+    int code = runCli(dataset, "--run-id", "nokey", "--results", results.toString());
+
+    assertThat(code).isEqualTo(EvalCli.FAILED);
+    assertThat(err.toString()).contains("TOKEN_KEYSET is not set");
+    assertThat(dir.resolve("reports/nokey")).doesNotExist();
+  }
+
+  @Test
+  void run_withoutResults_needsNoKeyset() {
+    Path dataset = SyntheticDataset.write(dir.resolve("labels"));
+    labelTokenizer =
+        () -> {
+          throw new IllegalStateException("TOKEN_KEYSET is not set");
+        };
+
+    assertThat(runCli(dataset, "--run-id", "stub")).isZero();
   }
 
   @Test

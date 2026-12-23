@@ -10,7 +10,6 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,7 +20,7 @@ class DocumentValuesMapperTest {
 
   @Test
   void fromLabel_readsHeaderAndLineItems() {
-    DocumentValues values = DocumentValuesMapper.fromLabel(TAX_INVOICE, UnaryOperator.identity());
+    DocumentValues values = DocumentValuesMapper.fromLabel(TAX_INVOICE, LabelTokenizer.AS_IS);
 
     assertThat(values.value(HeaderField.DOCUMENT_CLASS)).isEqualTo("TAX_INVOICE");
     assertThat(values.value(HeaderField.INVOICE_DATE)).isEqualTo("2024-03-15");
@@ -35,10 +34,11 @@ class DocumentValuesMapperTest {
 
   @Test
   void fromLabel_tokenizesTokenFieldsOnly() {
-    DocumentValues values = DocumentValuesMapper.fromLabel(TAX_INVOICE, v -> "T(" + v + ")");
+    DocumentValues values =
+        DocumentValuesMapper.fromLabel(TAX_INVOICE, (field, v) -> "T(" + field + v + ")");
 
-    assertThat(values.value(HeaderField.INVOICE_NUMBER)).startsWith("T(");
-    assertThat(values.value(HeaderField.ORDER_NUMBER)).startsWith("T(");
+    assertThat(values.value(HeaderField.INVOICE_NUMBER)).startsWith("T(INVOICE_NUMBER");
+    assertThat(values.value(HeaderField.ORDER_NUMBER)).startsWith("T(ORDER_NUMBER");
     assertThat(values.value(HeaderField.ORIGINAL_INVOICE_REF)).isNull();
     assertThat(values.value(HeaderField.SELLER_NAME)).doesNotStartWith("T(");
   }
@@ -51,7 +51,7 @@ class DocumentValuesMapperTest {
         FieldMetrics.scoreDocument(
             new FieldMetrics.DocumentPair(
                 "doc",
-                DocumentValuesMapper.fromLabel(TAX_INVOICE, UnaryOperator.identity()),
+                DocumentValuesMapper.fromLabel(TAX_INVOICE, LabelTokenizer.AS_IS),
                 DocumentValuesMapper.fromExtraction(extraction)));
 
     assertThat(score.headerCorrect()).isTrue();
