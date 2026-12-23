@@ -10,7 +10,6 @@ import dev.invoiceintel.pii.RedactedContent;
 import dev.invoiceintel.pii.RedactedContentLoader;
 import dev.invoiceintel.pipeline.internal.StageRunRepository;
 import java.util.Objects;
-import java.util.OptionalInt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -56,10 +55,13 @@ public final class ExtractStageHandler implements StageHandler {
 
   @Override
   public void run(DocumentId documentId, int runNo) {
-    RedactedContent content = load(documentId);
+    int piiRunNo =
+        runs.latestSucceededRun(documentId, Stage.PII)
+            .orElseThrow(() -> new StageFailedException(REDACTED_CONTENT_MISSING));
+    RedactedContent content = load(documentId, piiRunNo);
     LlmResult<InvoiceExtraction> result = extractor.extract(content);
     for (String response : result.responses()) {
-      if (leakChecker.check(documentId, response).leaked()) {
+      if (leakChecker.check(documentId, piiRunNo, response).leaked()) {
         throw new StageFailedException(LeakChecker.FAILURE_CODE);
       }
     }
@@ -79,14 +81,10 @@ public final class ExtractStageHandler implements StageHandler {
     }
   }
 
-  private RedactedContent load(DocumentId documentId) {
-    OptionalInt piiRun = runs.latestSucceededRun(documentId, Stage.PII);
-    if (piiRun.isEmpty()) {
-      throw new StageFailedException(REDACTED_CONTENT_MISSING);
-    }
+  private RedactedContent load(DocumentId documentId, int piiRunNo) {
     try {
       return contents
-          .load(documentId, piiRun.getAsInt())
+          .load(documentId, piiRunNo)
           .orElseThrow(() -> new StageFailedException(REDACTED_CONTENT_MISSING));
     } catch (IllegalArgumentException e) {
       throw new StageFailedException(REDACTED_CONTENT_MISSING);

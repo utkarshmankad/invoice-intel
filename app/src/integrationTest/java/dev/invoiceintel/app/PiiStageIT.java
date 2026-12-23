@@ -16,11 +16,18 @@ import dev.invoiceintel.storage.BlobStore;
 import dev.invoiceintel.text.PageRenderer;
 import dev.invoiceintel.text.PdfTextExtractor;
 import dev.invoiceintel.text.TextLayerStore;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicReference;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -74,6 +81,40 @@ class PiiStageIT {
     assertThat(new PdfTextExtractor().extract(pdf).pages())
         .singleElement()
         .satisfies(page -> assertThat(page.words()).isEmpty());
+  }
+
+  /**
+   * ADR-36: invoice numbers are detected by their label, so only the copy search finds this one.
+   */
+  @Test
+  void invoiceNumberRepeatedWithoutLabel_isHiddenToo() throws IOException {
+    SyntheticInvoice invoice = SyntheticInvoiceGenerator.generate(InvoiceType.GST_TAX_INVOICE, 64);
+    DocumentId id =
+        upload(
+            withFooter(SyntheticInvoiceGenerator.toPdf(invoice), "ref " + invoice.invoiceNumber()));
+
+    awaitStatus(id, "PII_CLEAN");
+
+    assertThat(spanRows(id, 1))
+        .anyMatch(row -> row.contains(" INVOICE_NUMBER copy INVOICE_NUMBER_"));
+    assertThat(tokensWithoutVaultEntry(id)).isZero();
+  }
+
+  private static byte[] withFooter(byte[] pdf, String text) throws IOException {
+    try (PDDocument document = Loader.loadPDF(pdf)) {
+      try (var page =
+          new PDPageContentStream(
+              document, document.getPage(0), PDPageContentStream.AppendMode.APPEND, true, true)) {
+        page.beginText();
+        page.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 9);
+        page.newLineAtOffset(200, 12);
+        page.showText(text);
+        page.endText();
+      }
+      var out = new ByteArrayOutputStream();
+      document.save(out);
+      return out.toByteArray();
+    }
   }
 
   @Test

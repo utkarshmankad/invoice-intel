@@ -95,7 +95,10 @@ class RedactionProofTest {
     detectors.forEach(detector -> spans.addAll(detector.detect(layer, ctx)));
     TextRedactor.Result text =
         textRedactor.redact(
-            layer, new SpanMerger().merge(layer, spans), ctx, RedactionMode.PSEUDONYMIZE);
+            layer,
+            new CopyFinder().addCopies(layer, new SpanMerger().merge(layer, spans), ctx),
+            ctx,
+            RedactionMode.PSEUDONYMIZE);
     RedactedContent content = new ImageRedactor().redact(text, layer, images);
     return new RedactedPdf(renderer.dpi()).build(content);
   }

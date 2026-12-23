@@ -17,6 +17,7 @@ import dev.invoiceintel.common.fixtures.SyntheticInvoiceGenerator;
 import dev.invoiceintel.ingest.IngestService;
 import dev.invoiceintel.pii.LeakChecker;
 import dev.invoiceintel.pii.PiiType;
+import dev.invoiceintel.pii.PiiVault;
 import dev.invoiceintel.pipeline.PipelineService;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
@@ -67,6 +68,7 @@ class ExtractStageIT {
   @Autowired IngestService ingest;
   @Autowired PipelineService pipeline;
   @Autowired LeakChecker leakChecker;
+  @Autowired PiiVault vault;
   @Autowired MeterRegistry meters;
   @Autowired JdbcClient jdbc;
 
@@ -157,11 +159,43 @@ class ExtractStageIT {
     awaitExtracted(secondId);
 
     String secondName = second.buyer().name();
-    assertThat(leakChecker.check(secondId, "name: " + secondName).leakedTypes())
+    assertThat(leakChecker.check(secondId, 1, "name: " + secondName).leakedTypes())
         .contains(PiiType.PERSON);
     // The first document's vault values don't include the second buyer's name.
     assertThat(first.buyer().name()).isNotEqualTo(secondName);
-    assertThat(leakChecker.check(firstId, "name: " + secondName).leaked()).isFalse();
+    assertThat(leakChecker.check(firstId, 1, "name: " + secondName).leaked()).isFalse();
+  }
+
+  /** ADR-36: a name or place the model can read in the seller block is no leak; an ID still is. */
+  @Test
+  void check_valueReadableInSellerBlock_leaksOnlyForOtherTypes() throws IOException {
+    SyntheticInvoice invoice = SyntheticInvoiceGenerator.generate(InvoiceType.GST_TAX_INVOICE, 83);
+    stubModel(extractionJson());
+    DocumentId id = run(invoice);
+    awaitExtracted(id);
+    String seller = invoice.seller().name();
+
+    hide(id, "ADDRESS_SHAREDTEST", PiiType.ADDRESS, seller);
+    assertThat(leakChecker.check(id, 1, "seller: " + seller).leaked()).isFalse();
+
+    hide(id, "PHONE_SHAREDTEST", PiiType.PHONE, seller);
+    assertThat(leakChecker.check(id, 1, "seller: " + seller).leakedTypes())
+        .containsExactly(PiiType.PHONE);
+  }
+
+  /** Adds a vault value to the document through a span of another PII run. */
+  private void hide(DocumentId id, String token, PiiType type, String value) {
+    jdbc.sql("INSERT INTO pii_vault (token, type, ciphertext) VALUES (?, ?, ?)")
+        .params(token, type.name(), vault.seal(token, type, value).ciphertext())
+        .update();
+    jdbc.sql(
+            """
+            INSERT INTO pii_span
+              (id, document_id, run_no, page_no, span_start, span_end, bbox, type, detector, token)
+            VALUES (gen_random_uuid(), ?, 99, 1, 0, 1, '{}', ?, 'test', ?)
+            """)
+        .params(id.value(), type.name(), token)
+        .update();
   }
 
   private static String extractionJson() throws IOException {
