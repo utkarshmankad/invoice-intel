@@ -29,14 +29,19 @@ import tools.jackson.databind.node.ObjectNode;
  * (EVAL-4), {@code documents.csv}, {@code fields.csv} and {@code report.md} (EVAL-1, EVAL-2). All
  * hold identifiers, settings, field names, counts, costs and timings only, never label or
  * extraction values, so the folder may be committed to {@code eval-reports/}. A run scored from the
- * app's eval batch also holds {@code reconciliation.json} ({@link ReconciliationCounts}, ADR-26).
+ * app's eval batch also holds {@code reconciliation.json} ({@link ReconciliationCounts}, ADR-26)
+ * and, once the app scored the PII stage, {@code pii-score.json} ({@link PiiResults}, ADR-34).
  *
  * @param config the run's configuration
  * @param documents one record per document
  * @param reconciliation the eval batch's reconciliation counts, or null when the run has none
+ * @param pii the app's PII counts, or null when the run has none
  */
 public record RunDirectory(
-    RunConfig config, List<DocumentRecord> documents, ReconciliationCounts reconciliation) {
+    RunConfig config,
+    List<DocumentRecord> documents,
+    ReconciliationCounts reconciliation,
+    PiiResults pii) {
 
   static final String CONFIG = "config.json";
   static final String DOCUMENTS = "documents.csv";
@@ -57,9 +62,9 @@ public record RunDirectory(
     documents = List.copyOf(documents);
   }
 
-  /** A run without reconciliation counts. */
+  /** A run without reconciliation or PII counts. */
   public RunDirectory(RunConfig config, List<DocumentRecord> documents) {
-    this(config, documents, null);
+    this(config, documents, null, null);
   }
 
   /** The run-level metrics of the documents. */
@@ -81,10 +86,13 @@ public record RunDirectory(
       Files.write(dir.resolve(FIELDS), fieldLines(summary), StandardCharsets.UTF_8);
       Files.writeString(
           dir.resolve(REPORT),
-          RunReport.markdown(config, summary, reconciliation),
+          RunReport.markdown(config, summary, reconciliation, pii),
           StandardCharsets.UTF_8);
       if (reconciliation != null) {
         reconciliation.write(dir);
+      }
+      if (pii != null) {
+        pii.write(dir);
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);
@@ -194,7 +202,11 @@ public record RunDirectory(
           records.add(record(line, dir));
         }
       }
-      return new RunDirectory(runConfig, records, ReconciliationCounts.read(dir).orElse(null));
+      return new RunDirectory(
+          runConfig,
+          records,
+          ReconciliationCounts.read(dir).orElse(null),
+          PiiResults.read(dir).orElse(null));
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

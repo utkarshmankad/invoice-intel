@@ -1,4 +1,4 @@
-package dev.invoiceintel.eval.metrics.pii;
+package dev.invoiceintel.pipeline.piiscore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -2,7 +2,7 @@ package dev.invoiceintel.eval.label;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.invoiceintel.eval.metrics.pii.PiiSpanType;
+import dev.invoiceintel.pipeline.piiscore.PiiSpanType;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
