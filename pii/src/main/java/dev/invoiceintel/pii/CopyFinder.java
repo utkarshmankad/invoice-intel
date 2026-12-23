@@ -1,6 +1,5 @@
 package dev.invoiceintel.pii;
 
-import dev.invoiceintel.pii.internal.IndianStates;
 import dev.invoiceintel.text.TextLayer;
 import dev.invoiceintel.text.TextPage;
 import java.util.ArrayDeque;
@@ -38,9 +37,6 @@ public final class CopyFinder {
 
   // Shorter values run together ("no 12") would match inside unrelated words.
   private static final int MIN_JOINED = 6;
-
-  private static final Set<String> STATES =
-      IndianStates.NAMES.stream().map(LeakChecker::canonical).collect(Collectors.toSet());
 
   /**
    * {@code merged} plus the spans of all copies, by page and start.
@@ -81,10 +77,7 @@ public final class CopyFinder {
   }
 
   private static boolean tooCommon(String needle) {
-    return needle.length() < 2
-        || STATES.contains(needle)
-        || (needle.length() < LeakChecker.MIN_DIGITS
-            && needle.chars().allMatch(Character::isDigit));
+    return PiiWords.isTooShort(needle) || PiiWords.isStateName(needle);
   }
 
   /**

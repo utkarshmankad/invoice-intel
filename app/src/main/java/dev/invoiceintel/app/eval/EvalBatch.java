@@ -90,6 +90,7 @@ public final class EvalBatch {
       Files.createDirectories(output);
       // An older run's PII score would be reported as this one's (ADR-34).
       Files.deleteIfExists(output.resolve(PiiScoreRun.FILE));
+      Files.deleteIfExists(output.resolve(PiiScoreRun.MISSES_FILE));
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

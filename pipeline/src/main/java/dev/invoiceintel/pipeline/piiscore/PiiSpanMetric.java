@@ -106,7 +106,7 @@ public final class PiiSpanMetric {
   }
 
   /** True when {@code cover} covers at least half of {@code span}'s characters. */
-  private static boolean halfCovered(PageSpan span, BitSet cover) {
+  static boolean halfCovered(PageSpan span, BitSet cover) {
     if (cover == null) {
       return false;
     }

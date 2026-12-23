@@ -9,7 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * the command line.
  *
  * @param labels folder of label files, read only; they hold real values (.claude/rules/pii.md)
- * @param output the eval batch's results folder, which gets {@value PiiScoreRun#FILE}
+ * @param output the eval batch's results folder, which gets {@value PiiScoreRun#FILE} and {@value
+ *     PiiScoreRun#MISSES_FILE}
  */
 @ConfigurationProperties("invoice-intel.pii-score")
 public record PiiScoreProperties(Path labels, Path output) {}
