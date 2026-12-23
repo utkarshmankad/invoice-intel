@@ -143,9 +143,10 @@ kill_timeout = "300s"           # let in-flight jobs finish on shutdown; check F
 
 Verify keys against the current Fly.io `fly.toml` reference before use.
 
-`invoice-intel.eval-batch.*` (eval batch, ADR-24) and `invoice-intel.pii-score.*` (PII score,
-ADR-34) are local-only and must stay unset on Fly; setting `input` or `labels` makes the app run
-that step and shut down instead of serving.
+`invoice-intel.eval-batch.*` (eval batch, ADR-24), `invoice-intel.pii-score.*` (PII score, ADR-34)
+and `invoice-intel.leak-diagnosis.*` (leak diagnosis, ADR-35) are local-only and must stay unset on
+Fly; setting `input`, `labels` or the diagnosis `output` makes the app run that step and shut down
+instead of serving.
 
 ---
 

@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import dev.invoiceintel.app.config.PiiKeyEnvironment;
 import dev.invoiceintel.app.eval.EvalBatch;
+import dev.invoiceintel.app.eval.LeakDiagnosisRun;
 import dev.invoiceintel.app.eval.PiiScoreRun;
 import dev.invoiceintel.common.fixtures.InvoiceType;
 import dev.invoiceintel.common.fixtures.LineItem;
@@ -89,6 +90,7 @@ class EvalSmokeIT {
 
   @Autowired EvalBatch batch;
   @Autowired PiiScoreRun piiScore;
+  @Autowired LeakDiagnosisRun leakDiagnosis;
   @Autowired PiiKeyEnvironment piiKeys;
   @Autowired JdbcClient jdbc;
 
@@ -150,6 +152,12 @@ class EvalSmokeIT {
     PiiCounts names = pii.total().of(PiiSpanType.PERSON);
     assertThat(names.unlocated()).isEqualTo(ORIGINALS.size());
     assertThat(names.found()).isPositive();
+
+    assertThat(leakDiagnosis.run(results))
+        .isEqualTo(new LeakDiagnosisRun.Summary(ORIGINALS.size(), 0, 0));
+    assertThat(Files.readString(results.resolve(LeakDiagnosisRun.FILE)))
+        .contains("\"failedLeakCheck\" : false")
+        .doesNotContain(labelledValues);
 
     StringWriter out = new StringWriter();
     StringWriter err = new StringWriter();
