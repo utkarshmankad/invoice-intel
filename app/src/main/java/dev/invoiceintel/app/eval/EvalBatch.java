@@ -88,6 +88,8 @@ public final class EvalBatch {
     try (Stream<Path> listing = Files.list(input)) {
       files = listing.filter(Files::isRegularFile).sorted().toList();
       Files.createDirectories(output);
+      // An older run's PII score would be reported as this one's (ADR-34).
+      Files.deleteIfExists(output.resolve(PiiScoreRun.FILE));
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

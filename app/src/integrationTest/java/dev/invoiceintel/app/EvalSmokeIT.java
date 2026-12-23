@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import dev.invoiceintel.app.config.PiiKeyEnvironment;
 import dev.invoiceintel.app.eval.EvalBatch;
+import dev.invoiceintel.app.eval.PiiScoreRun;
 import dev.invoiceintel.common.fixtures.InvoiceType;
 import dev.invoiceintel.common.fixtures.LineItem;
 import dev.invoiceintel.common.fixtures.SyntheticInvoice;
@@ -17,7 +18,10 @@ import dev.invoiceintel.eval.cli.EvalCli;
 import dev.invoiceintel.eval.cli.GitSha;
 import dev.invoiceintel.eval.metrics.fields.HeaderField;
 import dev.invoiceintel.eval.run.KeysetLabelTokenizer;
+import dev.invoiceintel.eval.run.PiiResults;
 import dev.invoiceintel.eval.run.StubDocumentRunner;
+import dev.invoiceintel.pipeline.piiscore.PiiCounts;
+import dev.invoiceintel.pipeline.piiscore.PiiSpanType;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
@@ -54,7 +58,12 @@ import tools.jackson.databind.json.JsonMapper;
  * run --results} scores the result files and writes the run folder, and {@code eval compare} reads
  * it back. It checks wiring, not accuracy: the stub answers the same extraction for every document.
  */
-@SpringBootTest(properties = "invoice-intel.llm.extraction.model=local")
+// The job server is off as in the owner's PII score command (ADR-34); runNow doesn't need it.
+@SpringBootTest(
+    properties = {
+      "invoice-intel.llm.extraction.model=local",
+      "jobrunr.background-job-server.enabled=false"
+    })
 @ActiveProfiles("test")
 @Import({
   TestcontainersConfiguration.class,
@@ -79,6 +88,7 @@ class EvalSmokeIT {
   private static final long UNRUN_SEED = 5916L;
 
   @Autowired EvalBatch batch;
+  @Autowired PiiScoreRun piiScore;
   @Autowired PiiKeyEnvironment piiKeys;
   @Autowired JdbcClient jdbc;
 
@@ -112,7 +122,7 @@ class EvalSmokeIT {
       byte[] pdf = SyntheticInvoiceGenerator.toPdf(invoice);
       Files.write(originals.resolve(original.getValue() + ".pdf"), pdf);
       writeLabel(sha256(pdf), invoice);
-      labelledValues.add(invoice.invoiceNumber());
+      labelledValues.addAll(invoice.piiValues());
       labelTokens.add(tokenizer.token(HeaderField.INVOICE_NUMBER, invoice.invoiceNumber()));
       labelTokens.add(tokenizer.token(HeaderField.ORDER_NUMBER, invoice.orderNumber()));
     }
@@ -126,6 +136,20 @@ class EvalSmokeIT {
     // The eval gives a label's printed numbers the tokens the PII stage stored for them (ADR-33).
     assertThat(jdbc.sql("SELECT token FROM pii_vault").query(String.class).list())
         .containsAll(labelTokens);
+
+    PiiScoreRun.Summary scored = piiScore.run(labels, results);
+
+    assertThat(scored).isEqualTo(new PiiScoreRun.Summary(ORIGINALS.size(), 1));
+    PiiResults pii = PiiResults.read(results).orElseThrow();
+    PiiCounts numbers = pii.total().of(PiiSpanType.INVOICE_NUMBER);
+    // Every labelled number is in the text the PII stage saw, and its token is in the vault.
+    assertThat(numbers.expected()).isGreaterThanOrEqualTo(ORIGINALS.size());
+    assertThat(numbers.unlocated()).isZero();
+    assertThat(numbers.recall()).hasValue(1.0);
+    // The unknown name stands for a label typo: missed, and reported as not found.
+    PiiCounts names = pii.total().of(PiiSpanType.PERSON);
+    assertThat(names.unlocated()).isEqualTo(ORIGINALS.size());
+    assertThat(names.found()).isPositive();
 
     StringWriter out = new StringWriter();
     StringWriter err = new StringWriter();
@@ -172,13 +196,17 @@ class EvalSmokeIT {
             "| Straight-through rate |",
             "| False auto-approval rate |",
             "| Cost per document (INR) |",
-            "| Latency p95 |");
+            "| Latency p95 |",
+            "| PII recall |",
+            "| Documents scored | 5 |",
+            "| Documents without a PII run | 1 |");
     // Reports name documents by SHA-256 only, never a labelled value (PII-8).
     String everything =
         report
             + Files.readString(run.resolve("documents.csv"))
             + Files.readString(run.resolve("fields.csv"))
-            + Files.readString(run.resolve("config.json"));
+            + Files.readString(run.resolve("config.json"))
+            + Files.readString(run.resolve("pii-score.json"));
     assertThat(everything).doesNotContain(labelledValues);
 
     StringWriter compared = new StringWriter();
@@ -196,7 +224,7 @@ class EvalSmokeIT {
 
   /**
    * A label (architecture.md §9.2) from the generator's ground truth: the header fields and line
-   * items it knows, the rest null, no PII spans (the PII metric isn't in the report, ADR-24).
+   * items it knows, the rest null, and three PII spans on page 1, one of them not in the text.
    */
   private void writeLabel(String sha256, SyntheticInvoice invoice) throws IOException {
     Map<String, Object> fields = new LinkedHashMap<>();
@@ -245,7 +273,12 @@ class EvalSmokeIT {
     label.put("sha256", sha256);
     label.put("synthetic", true);
     label.put("fields", fields);
-    label.put("piiSpans", List.of());
+    label.put(
+        "piiSpans",
+        List.of(
+            Map.of("type", "INVOICE_NUMBER", "page", 1, "text", invoice.invoiceNumber()),
+            Map.of("type", "PERSON", "page", 1, "text", invoice.buyer().name()),
+            Map.of("type", "PERSON", "page", 1, "text", "Not Printed Anywhere")));
     Files.writeString(labels.resolve(sha256 + ".json"), JSON.writeValueAsString(label));
   }
 

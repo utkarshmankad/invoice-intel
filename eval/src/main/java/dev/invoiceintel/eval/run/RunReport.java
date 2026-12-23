@@ -2,6 +2,8 @@ package dev.invoiceintel.eval.run;
 
 import dev.invoiceintel.eval.metrics.fields.FieldCounts;
 import dev.invoiceintel.eval.metrics.fields.HeaderField;
+import dev.invoiceintel.pipeline.piiscore.PiiCounts;
+import dev.invoiceintel.pipeline.piiscore.PiiScore;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +31,8 @@ public final class RunReport {
   static final String P50 = "Latency p50";
   static final String P95 = "Latency p95";
   static final String MATCH_RATE = "Reconciliation match rate";
+  static final String PII_RECALL = "PII recall";
+  static final String PII_PRECISION = "PII precision";
 
   private static final Map<String, String> TARGETS =
       Map.of(
@@ -38,21 +42,23 @@ public final class RunReport {
           FALSE_AUTO_APPROVAL, "≤ 2% (§9)",
           COST_INR, "≤ ₹1 (NFR-4)",
           P95, "≤ 20 s digital PDF (NFR-3)",
-          MATCH_RATE, "≥ 95% (§9)");
+          MATCH_RATE, "≥ 95% (§9)",
+          PII_RECALL, "≥ 99%, zero leaks (§9)",
+          PII_PRECISION, "≥ 90% (§9)");
 
   private RunReport() {}
 
-  /** The report text of a run without reconciliation counts. */
+  /** The report text of a run without reconciliation or PII counts. */
   public static String markdown(RunConfig config, RunSummary summary) {
-    return markdown(config, summary, null);
+    return markdown(config, summary, null, null);
   }
 
   /**
    * The report text; a {@code Reconciliation} section follows the field accuracy when {@code
-   * reconciliation} isn't null.
+   * reconciliation} isn't null, and a {@code PII detection} section when {@code pii} isn't.
    */
   public static String markdown(
-      RunConfig config, RunSummary summary, ReconciliationCounts reconciliation) {
+      RunConfig config, RunSummary summary, ReconciliationCounts reconciliation, PiiResults pii) {
     StringBuilder md = new StringBuilder(2048);
     md.append("# Eval run ").append(config.runId()).append("\n\n");
     md.append("| Setting | Value |\n|---|---|\n");
@@ -103,6 +109,9 @@ public final class RunReport {
     if (reconciliation != null) {
       reconciliation(md, reconciliation);
     }
+    if (pii != null) {
+      pii(md, pii);
+    }
     return md.toString();
   }
 
@@ -123,6 +132,57 @@ public final class RunReport {
         "\nThe eval batch reconciled every decided document in the database with the order history"
             + " imported there; the match rate is documents in MATCHED rows over all reconciled"
             + " documents (ADR-26).\n");
+  }
+
+  private static void pii(StringBuilder md, PiiResults pii) {
+    PiiScore score = pii.total();
+    PiiCounts total = score.total();
+    md.append("\n## PII detection\n\n| Metric | Value | Target |\n|---|---|---|\n");
+    metric(md, PII_RECALL, percent(total.recall()));
+    metric(md, PII_PRECISION, percent(total.precision()));
+    metric(md, "PII recall, same type", percent(total.typedRecall()));
+    metric(md, "PII missed", Long.toString(total.expected() - total.found()));
+    metric(md, "Of those, label text not found on its page", Long.toString(total.unlocated()));
+    metric(md, "Documents scored", Integer.toString(pii.documents().size()));
+    metric(md, "Documents without a PII run", Integer.toString(pii.unscored().size()));
+    md.append("\n| Type | Labelled | Missed | Recall | Detected | Correct | Precision |\n");
+    md.append("|---|---|---|---|---|---|---|\n");
+    score
+        .byType()
+        .forEach(
+            (type, c) -> {
+              if (!c.equals(PiiCounts.ZERO)) {
+                md.append("| ").append(type.name());
+                md.append(" | ").append(c.expected());
+                md.append(" | ").append(c.expected() - c.found());
+                md.append(" | ").append(percent(c.recall()));
+                md.append(" | ").append(c.detected());
+                md.append(" | ").append(c.correct());
+                md.append(" | ").append(percent(c.precision())).append(" |\n");
+              }
+            });
+    if (total.expected() > total.found()) {
+      md.append("\n| Document with missed PII | Missed | Text not found |\n|---|---|---|\n");
+      pii.documents()
+          .forEach(
+              (sha256, document) -> {
+                PiiCounts c = document.total();
+                if (c.expected() > c.found()) {
+                  md.append("| ").append(sha256);
+                  md.append(" | ").append(c.expected() - c.found());
+                  md.append(" | ").append(c.unlocated()).append(" |\n");
+                }
+              });
+    }
+    md.append(
+        "\nCounts are label occurrences in the page text; one is found when detected spans cover"
+            + " at least half of it. Label text that isn't on its page (a label typo or garbled"
+            + " OCR) counts as missed (ADR-34).\n");
+  }
+
+  private static void metric(StringBuilder md, String name, String value) {
+    md.append("| ").append(name).append(" | ").append(value);
+    md.append(" | ").append(TARGETS.getOrDefault(name, "")).append(" |\n");
   }
 
   /** The EVAL-2 metrics by display name, in report order; {@code compare} prints the same. */

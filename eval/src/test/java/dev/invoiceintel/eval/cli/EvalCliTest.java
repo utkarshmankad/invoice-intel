@@ -312,6 +312,29 @@ class EvalCliTest {
   }
 
   @Test
+  void run_resultsWithoutPiiScore_saysRecallIsNotReported() throws IOException {
+    Path dataset = SyntheticDataset.write(dir.resolve("labels"));
+    Path results = Files.createDirectories(dir.resolve("results"));
+
+    assertThat(runCli(dataset, "--run-id", "nopii", "--results", results.toString())).isZero();
+
+    assertThat(out.toString()).contains("No pii-score.json in the results");
+  }
+
+  @Test
+  void run_resultsWithMalformedPiiScore_failsBeforeRunning() throws IOException {
+    Path dataset = SyntheticDataset.write(dir.resolve("labels"));
+    Path results = Files.createDirectories(dir.resolve("results"));
+    Files.writeString(results.resolve("pii-score.json"), "{}");
+
+    int code = runCli(dataset, "--run-id", "badpii", "--results", results.toString());
+
+    assertThat(code).isEqualTo(EvalCli.FAILED);
+    assertThat(err.toString()).contains("pii-score.json");
+    assertThat(dir.resolve("reports/badpii")).doesNotExist();
+  }
+
+  @Test
   void run_resultsWithoutKeyset_failsBeforeWritingARun() throws IOException {
     Path dataset = SyntheticDataset.write(dir.resolve("labels"));
     Path results = Files.createDirectories(dir.resolve("results"));

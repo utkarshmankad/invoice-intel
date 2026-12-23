@@ -7,6 +7,7 @@ import dev.invoiceintel.eval.run.DocumentResult;
 import dev.invoiceintel.eval.run.DocumentRunner;
 import dev.invoiceintel.eval.run.EvalRun;
 import dev.invoiceintel.eval.run.LabelledDocument;
+import dev.invoiceintel.eval.run.PiiResults;
 import dev.invoiceintel.eval.run.ReconciliationCounts;
 import dev.invoiceintel.eval.run.ResultsDocumentRunner;
 import dev.invoiceintel.eval.run.RunConfig;
@@ -192,8 +193,10 @@ public final class EvalCli {
       return FAILED;
     }
     ReconciliationCounts reconciliation;
+    PiiResults pii;
     try {
       reconciliation = results == null ? null : ReconciliationCounts.read(results).orElse(null);
+      pii = results == null ? null : PiiResults.read(results).orElse(null);
     } catch (IllegalArgumentException e) {
       err.println(e.getMessage());
       return FAILED;
@@ -228,12 +231,18 @@ public final class EvalCli {
             List.copyOf(new TreeSet<>(result.usage().modelIds())),
             List.copyOf(new TreeSet<>(result.usage().promptVersions())),
             usdInr);
-    new RunDirectory(config, records, reconciliation).write(runDir);
+    new RunDirectory(config, records, reconciliation, pii).write(runDir);
 
     out.printf(
         "Run %s: %d documents (%s) with runner %s, strategy %s, model %s%n",
         id, records.size(), counts(records), runner.name(), strategyName, model);
     out.println("Wrote " + runDir);
+    if (results != null && pii == null) {
+      out.println(
+          "No "
+              + PiiResults.FILE
+              + " in the results: run the app's PII score to report PII recall");
+    }
     return CommandLine.ExitCode.OK;
   }
 

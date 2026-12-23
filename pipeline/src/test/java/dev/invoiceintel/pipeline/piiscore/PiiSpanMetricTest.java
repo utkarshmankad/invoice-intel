@@ -1,10 +1,10 @@
-package dev.invoiceintel.eval.metrics.pii;
+package dev.invoiceintel.pipeline.piiscore;
 
-import static dev.invoiceintel.eval.metrics.pii.PiiSpanType.ADDRESS;
-import static dev.invoiceintel.eval.metrics.pii.PiiSpanType.GSTIN;
-import static dev.invoiceintel.eval.metrics.pii.PiiSpanType.PERSON;
-import static dev.invoiceintel.eval.metrics.pii.PiiSpanType.PHONE;
-import static dev.invoiceintel.eval.metrics.pii.PiiSpanType.PIN_CODE;
+import static dev.invoiceintel.pipeline.piiscore.PiiSpanType.ADDRESS;
+import static dev.invoiceintel.pipeline.piiscore.PiiSpanType.GSTIN;
+import static dev.invoiceintel.pipeline.piiscore.PiiSpanType.PERSON;
+import static dev.invoiceintel.pipeline.piiscore.PiiSpanType.PHONE;
+import static dev.invoiceintel.pipeline.piiscore.PiiSpanType.PIN_CODE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

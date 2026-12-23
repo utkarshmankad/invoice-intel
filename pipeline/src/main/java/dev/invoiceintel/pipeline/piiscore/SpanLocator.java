@@ -1,4 +1,4 @@
-package dev.invoiceintel.eval.metrics.pii;
+package dev.invoiceintel.pipeline.piiscore;
 
 import java.util.ArrayList;
 import java.util.List;

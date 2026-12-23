@@ -994,10 +994,27 @@ Command examples:
   --results` reads it (`run.ReconciliationCounts`; a malformed file fails the run before scoring),
   copies it into the run folder and adds a **Reconciliation** section with the match rate beside
   the ≥ 95% target of spec §9 to `report.md`. Import the order history before the batch (M6.4).
+- PII scoring runs in `app` too, as its own step after the batch and on the same database
+  (ADR-34, owner decision 2026-12-23): `app.eval.PiiScoreRun` reads `sha256` and `piiSpans` of
+  each hand label, `pipeline.piiscore.PiiScorer` compares them with the stored `text_layer` and
+  the `pii_span` rows of the latest succeeded PII run, and the step writes `pii-score.json` into
+  the results folder: `documents` (per SHA-256, six counts per PII type) and `unscored` (labelled
+  documents without a succeeded PII run). It calls no model, so a corrected label can be scored
+  again for free. Raw text never leaves the app; the file and logs hold no values (PII-8).
+  Pseudonymized labels are left out (no spans, ADR-31). Run it before `eval run --results`:
+  ```bash
+  ./gradlew :app:bootRun --args='--spring.profiles.active=local --jobrunr.background-job-server.enabled=false --invoice-intel.pii-score.labels=data/labels --invoice-intel.pii-score.output=data/eval-results'
+  ```
+  The job server is off so that starting the app can't resume an unfinished document and call a
+  model. `eval run --results` reads the file (`run.PiiResults`; a malformed file fails the run
+  before scoring), copies it into the run folder and adds a **PII detection** section to
+  `report.md`: recall and precision beside the spec §9 targets, counts per type, and the SHA-256
+  of each document with missed PII. Without the file it says that recall isn't reported. A new
+  batch deletes the old file.
 - Metrics (EVAL-2): per-field exact match (normalized), line-item F1 (match on description
   similarity + amount), straight-through rate, false auto-approval rate, PII recall/precision
   (span overlap ≥ 50%), cost per document, p50/p95 latency.
-- PII recall/precision (M5.4, `dev.invoiceintel.eval.metrics.pii`): `SpanLocator` turns each
+- PII recall/precision (M5.4, `dev.invoiceintel.pipeline.piiscore`, moved from `eval` by ADR-34): `SpanLocator` turns each
   label span into every whole-word occurrence of its text on its page (whitespace collapsed,
   case ignored, offsets mapped back to `PageText`); `PiiSpanMetric` scores the PII stage's spans
   against them per page. Overlap is character coverage measured on each span's own length, with
@@ -1007,7 +1024,7 @@ Command examples:
   is removed and non-PII kept (specs §6.3); typed recall (same-type coverage) is counted beside
   them. Per-type counts use the expected type for recall and the detected type for precision.
   A label text not found on its page is counted as **unlocated** and as a missed expected span
-  (recall bias). `PiiScore`/`PiiCounts` hold counts and types only, never span text (PII-8);
+  (recall bias; confirmed by the owner 2026-12-23), and the report shows how many. `PiiScore`/`PiiCounts` hold counts and types only, never span text (PII-8);
   `PiiSpanType` mirrors `PiiType`, which `eval` can't import (§4.1).
 - Field metrics (M5.3, `dev.invoiceintel.eval.metrics.fields`): `FieldMetrics.score` takes
   label/extraction pairs as plain `DocumentValues` (header values as strings, line items as
@@ -1352,6 +1369,10 @@ directory; M6.1),
 - `invoice-intel.eval-batch.input` / `.output` (M5.8a, ADR-24, `app.eval.EvalBatchProperties`):
   unset in every profile; the owner passes both on the `bootRun` command line to run the eval
   batch at start-up instead of serving (§6.9). Never set in the `fly` profile.
+- `invoice-intel.pii-score.labels` / `.output` (ADR-34, `app.eval.PiiScoreProperties`): unset in
+  every profile; the owner passes both on the `bootRun` command line to score the PII stage at
+  start-up instead of serving (§6.9). Can't be combined with `eval-batch`. Never set in the `fly`
+  profile.
 - The `fly` profile is added in Phase 2 (`deployment.md`).
 - The typed skeleton is one record, `dev.invoiceintel.app.config.InvoiceIntelProperties`
   (`security`, `storage`, `text`, `pii`, `validate` so far), validated at start-up. A group moves into its own module
@@ -1473,7 +1494,7 @@ Logs are JSON with `documentId`, `stage`, `runNo`. Locally, `/actuator/metrics` 
 | Redaction proof | After redaction, re-extract text and OCR the redacted PDF; assert no known PII string is present | PII-4 test |
 | Integration | Full pipeline with Postgres + SeaweedFS containers and WireMock LLM | Testcontainers, WireMock |
 | Architecture | Module dependency rules, PII gate rules (§6.4) | ArchUnit, in `app/src/test` (`dev.invoiceintel.app.architecture`); `app` adds every module as a test-only dependency so the rules see all main classes |
-| Eval smoke | Five synthetic documents (tax invoices, credit note, pre-GST) with generated label files through the eval batch with stubbed LLM, scored by `eval run --results` (plus one label without a result, SKIPPED), then `eval compare`; asserts the run folder, the report rows and that no labelled value reaches the reports. Checks wiring, not accuracy (M5.9, `EvalSmokeIT`, runs in CI's `integration-tests` job; `EvalBatchIT` covers the batch and the result-file contract, M5.8a) | `app` integration test (`app` has `eval` and picocli as integration-test dependencies), eval module |
+| Eval smoke | Five synthetic documents (tax invoices, credit note, pre-GST) with generated label files through the eval batch with stubbed LLM, scored by `eval run --results` (plus one label without a result, SKIPPED), then `eval compare`; runs the PII score between the two (ADR-34); asserts the run folder, the report rows and that no labelled value reaches the reports. Checks wiring, not accuracy (M5.9, `EvalSmokeIT`, runs in CI's `integration-tests` job; `EvalBatchIT` covers the batch and the result-file contract, M5.8a) | `app` integration test (`app` has `eval` and picocli as integration-test dependencies), eval module |
 | Smoke | Full container stack; health, auth, upload, dedupe, pipeline status | `scripts/ci/smoke-test.sh` |
 | Performance | API latency and end-to-end time to decision under load, stubbed LLM | Gatling, `perf` module |
 
@@ -1591,6 +1612,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-31 | Label export writes pseudonymized labels (owner decision 2026-11-14, option A, M7.5): label format v1 gains the optional `pseudonymized` flag; exported labels carry the PII stage's tokens for `invoiceNumber`, `orderNumber` and `originalInvoiceRef` and `piiSpans: []`; the eval compares their token fields untokenized and leaves them out of PII recall/precision; the endpoint answers a ZIP of `<sha256>.json` plus `SKIPPED.txt` for documents a valid label can't hold | Detokenized real-value labels written to a git-ignored folder by an `ApplicationRunner` (B, needs a PII-7 spec change); dropping REV-4 (C); label format v2; exporting tokens without a marker | Reviewed documents hold only tokens and the vault is never exported (PII-7, pii.md), so a faithful printed-value label can't come out of the API; without the marker the eval would tokenize tokens again and every token field would mismatch; one optional key keeps every existing label valid. Trade-off: exported labels outlive no `TOKEN_KEYSET` rotation and add nothing to PII metrics. |
 | ADR-32 | `TaxType` gains `SERVICE_TAX` (owner decision 2026-12-23, D5): pre-GST service invoices print service tax, which is neither VAT nor CST. Swachh Bharat and Krishi Kalyan cess stay `CESS`. The value is additive, so label format v1 and stored extractions stay valid and the format version doesn't change. VAL-6 treats it as a pre-GST type, like VAT and CST. |
 | ADR-33 | The eval tokenizes the printed invoice and order numbers of hand labels itself, with `TOKEN_KEYSET` from its environment, through `pipeline.DocumentNumberTokens` (owner decision 2026-12-23) | The app's eval batch reading the labels and writing their tokens into the result files; `eval` depending on `pii` directly | Keeps ADR-22 and ADR-24 as they are (labels hold printed values, the batch never reads them) and needs no new dependency rule (§4.1 allows `eval` → `pipeline`). A corrected label can be scored again without another paid batch run. Cost: `eval` has the pipeline's libraries on its classpath, and the owner must keep the batch's keyset to score its results. |
+| ADR-34 | PII recall and precision are computed in `app`, as a step of their own after the eval batch, which writes counts for the eval to report; the metric moves from `eval` to `pipeline.piiscore`; label text not found on its page counts as missed (owner decisions 2026-12-23) | `eval` reads `text_layer` and `pii_span` over JDBC; scoring inside the batch; reporting unlocated text outside recall | The metric needs the raw page text, which must not leave `app`, and `eval` has no database access (ADR-24, ADR-26). `pipeline` is the only module that may read both `text` and `pii`. A separate step keeps the batch away from labels and lets a corrected label be scored again without another paid batch. Counting unlocated text as missed keeps the recall bias (specs §6.3). Cost: one more owner command. |
 
 ---
 

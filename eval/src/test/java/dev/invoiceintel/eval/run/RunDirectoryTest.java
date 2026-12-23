@@ -92,7 +92,7 @@ class RunDirectoryTest {
     Path run = dir.resolve("reports/rec");
     var counts = ReconciliationCountsTest.sample();
 
-    new RunDirectory(CONFIG, RECORDS, counts).write(run);
+    new RunDirectory(CONFIG, RECORDS, counts, null).write(run);
     RunDirectory read = RunDirectory.read(run);
 
     assertThat(read.reconciliation()).isEqualTo(counts);
@@ -103,13 +103,35 @@ class RunDirectoryTest {
   }
 
   @Test
+  void writeThenRead_withPiiResults_roundTripsAndReportsRecall() throws IOException {
+    Path run = dir.resolve("reports/pii");
+    PiiResults pii = PiiResultsTest.sample();
+
+    new RunDirectory(CONFIG, RECORDS, null, pii).write(run);
+
+    assertThat(RunDirectory.read(run).pii()).isEqualTo(pii);
+    assertThat(Files.readString(run.resolve("report.md")))
+        .contains("| PII recall | 75.0% | ≥ 99%, zero leaks (§9) |")
+        .contains("| PII precision | 80.0% | ≥ 90% (§9) |")
+        .contains("| PII missed | 2 |")
+        .contains("| Of those, label text not found on its page | 1 |")
+        .contains("| Documents without a PII run | 1 |")
+        .contains("| PERSON | 4 | 2 | 50.0% | 2 | 2 | 100.0% |")
+        .contains("| " + "a".repeat(64) + " | 2 | 1 |")
+        // A document without misses isn't listed.
+        .doesNotContain("| " + "b".repeat(64));
+  }
+
+  @Test
   void write_withoutReconciliation_hasNoSectionOrFile() throws IOException {
     Path run = dir.resolve("reports/none");
 
     new RunDirectory(CONFIG, RECORDS).write(run);
 
     assertThat(run.resolve(ReconciliationCounts.FILE)).doesNotExist();
-    assertThat(Files.readString(run.resolve("report.md"))).doesNotContain("Reconciliation");
+    assertThat(Files.readString(run.resolve("report.md")))
+        .doesNotContain("Reconciliation", "PII detection");
+    assertThat(run.resolve(PiiResults.FILE)).doesNotExist();
     assertThat(RunDirectory.read(run).reconciliation()).isNull();
   }
 
