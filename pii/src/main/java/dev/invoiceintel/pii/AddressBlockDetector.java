@@ -6,6 +6,8 @@ import dev.invoiceintel.pii.internal.PageLayout;
 import dev.invoiceintel.text.TextLayer;
 import dev.invoiceintel.text.TextPage;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Matcher;
@@ -14,11 +16,15 @@ import java.util.stream.Stream;
 
 /**
  * Layout layer (a) of PII detection (PII-2(a), architecture.md §6.3): the buyer's address blocks. A
- * block is the lines after a "Billing Address", "Shipping Address", "Ship To", "Bill To" or
- * "Deliver To" anchor that line up with its left or right edge, up to the next known label or a
- * vertical gap. The first line is the buyer name (PERSON); later lines are ADDRESS, except that the
- * buyer state is kept (specs.md §6.1) and six-digit numbers are PIN codes. Lines labelled as phone
- * or email are typed as such rather than as ADDRESS. Spans that are seller data are dropped.
+ * block is the lines after a "Billing Address", "Shipping Address", "Ship To", "Bill To", "Deliver
+ * To" or "Issued To" anchor that line up with its left or right edge, up to the next known label or
+ * a vertical gap. The first line is the buyer name (PERSON); later lines are ADDRESS, except that
+ * the buyer state (specs.md §6.1) and the country are kept and six-digit numbers are PIN codes.
+ * Lines labelled as phone or email are typed as such rather than as ADDRESS. Spans that are seller
+ * data are dropped.
+ *
+ * <p>A buyer name found this way that stands alone on another line starts a block too: some
+ * invoices repeat the address without a heading, for a window envelope (ADR-38).
  */
 public final class AddressBlockDetector implements PiiDetector {
 
@@ -49,27 +55,48 @@ public final class AddressBlockDetector implements PiiDetector {
   @Override
   public List<PiiSpan> detect(TextLayer layer, DocumentContext ctx) {
     Objects.requireNonNull(ctx, "ctx");
-    var spans = new ArrayList<PiiSpan>();
+    var spans = new LinkedHashSet<PiiSpan>();
+    var names = new HashSet<String>();
     for (TextPage page : layer.pages()) {
-      PageText text = PageText.of(page);
       PageLayout layout = PageLayout.of(page);
       for (PageLayout.Block block :
           layout.blocks(
               Labels.BUYER_ANCHORS, STOPS, List.of(), PageLayout.Alignment.LEFT_OR_RIGHT)) {
-        var typed = new ArrayList<Typed>();
-        boolean first = true;
-        for (List<Integer> line : block.lines()) {
-          typeLine(layout, line, first, typed);
-          first = false;
-        }
-        for (PiiSpan span : spans(text, typed)) {
-          if (!ctx.isSellerData(span)) {
-            spans.add(span);
+        for (PiiSpan span : blockSpans(page, layout, block, ctx)) {
+          spans.add(span);
+          if (span.type() == PiiType.PERSON) {
+            names.add(
+                LeakChecker.canonical(
+                    PageText.of(page).text().substring(span.start(), span.end())));
           }
         }
       }
     }
-    return spans;
+    // The same block again, without a heading, on any page.
+    for (TextPage page : layer.pages()) {
+      PageLayout layout = PageLayout.of(page);
+      for (PageLayout.Block block :
+          layout.blocksFrom(
+              text -> names.contains(LeakChecker.canonical(text)),
+              STOPS,
+              PageLayout.Alignment.LEFT_OR_RIGHT)) {
+        spans.addAll(blockSpans(page, layout, block, ctx));
+      }
+    }
+    return List.copyOf(spans);
+  }
+
+  private static List<PiiSpan> blockSpans(
+      TextPage page, PageLayout layout, PageLayout.Block block, DocumentContext ctx) {
+    var typed = new ArrayList<Typed>();
+    boolean first = true;
+    for (List<Integer> line : block.lines()) {
+      typeLine(layout, line, first, typed);
+      first = false;
+    }
+    return spans(PageText.of(page), typed).stream()
+        .filter(span -> !ctx.isSellerData(span))
+        .toList();
   }
 
   private static void typeLine(
@@ -96,7 +123,8 @@ public final class AddressBlockDetector implements PiiDetector {
       if (pinTail || isPin(layout, line, i)) {
         out.add(new Typed(word, PiiType.PIN_CODE, PIN));
         pinTail = !pinTail && !PIN_WHOLE.matcher(core(layout, word)).matches();
-      } else if (!state[i]) {
+      } else if (!state[i]
+          && !(i == line.size() - 1 && PiiWords.isCountry(layout.word(word).text()))) {
         out.add(new Typed(word, PiiType.ADDRESS, ADDRESS));
       }
     }

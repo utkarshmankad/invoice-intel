@@ -23,7 +23,8 @@ import java.util.stream.Collectors;
  *
  * <ul>
  *   <li>copies wholly inside seller data, which is not PII (specs.md §6.1);
- *   <li>values that are a state name, because the buyer state is kept (§6.1);
+ *   <li>values that are a state name, because the buyer state is kept (§6.1), or the country
+ *       (ADR-38);
  *   <li>values that are a single character or a number shorter than {@link LeakChecker#MIN_DIGITS}
  *       digits: hiding every "2" would destroy quantities and amounts.
  * </ul>
@@ -77,7 +78,9 @@ public final class CopyFinder {
   }
 
   private static boolean tooCommon(String needle) {
-    return PiiWords.isTooShort(needle) || PiiWords.isStateName(needle);
+    return PiiWords.isTooShort(needle)
+        || PiiWords.isStateName(needle)
+        || PiiWords.isCountry(needle);
   }
 
   /**

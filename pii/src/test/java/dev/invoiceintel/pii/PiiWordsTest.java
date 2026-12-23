@@ -35,6 +35,12 @@ class PiiWordsTest {
   }
 
   @ParameterizedTest
+  @CsvSource({"IN,true", "'India.',true", "'Pune, India',false", "Indiana,false", "'',false"})
+  void isCountry_onlyTheCountry_isTrue(String value, boolean expected) {
+    assertThat(PiiWords.isCountry(value)).isEqualTo(expected);
+  }
+
+  @ParameterizedTest
   @CsvSource({
     "Mr Asha Fakename,'asha, fakename',true",
     "Asha Fakename,Asha Fakename,true",

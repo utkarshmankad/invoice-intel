@@ -14,11 +14,21 @@ public final class PiiWords {
   private static final Set<String> STATES =
       IndianStates.NAMES.stream().map(LeakChecker::canonical).collect(Collectors.toSet());
 
+  private static final Set<String> COUNTRY = Set.of("in", "india");
+
   private PiiWords() {}
 
   /** Whether {@code value} is only the name of a state, which stays readable (specs.md §6.1). */
   public static boolean isStateName(String value) {
     return STATES.contains(LeakChecker.canonical(value));
+  }
+
+  /**
+   * Whether {@code value} is only the country, which stays readable like the state: it identifies
+   * nobody, and "IN" is also an ordinary word (ADR-38).
+   */
+  public static boolean isCountry(String value) {
+    return COUNTRY.contains(LeakChecker.canonical(value));
   }
 
   /**

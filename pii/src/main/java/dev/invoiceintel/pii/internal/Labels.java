@@ -18,7 +18,8 @@ public final class Labels {
           "Delivery Address",
           "Ship To",
           "Bill To",
-          "Deliver To");
+          "Deliver To",
+          "Issued To");
 
   /** Anchors of the seller block, whose values are not PII (specs.md §6.1). */
   public static final List<String> SELLER_ANCHORS = List.of("Sold By", "Seller", "Supplier");

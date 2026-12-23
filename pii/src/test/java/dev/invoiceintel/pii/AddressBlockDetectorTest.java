@@ -186,9 +186,75 @@ class AddressBlockDetectorTest {
             new Found(PiiType.ADDRESS, "Flat 101, Example Residency, Long Sample Road"),
             new Found(PiiType.ADDRESS, "Bengaluru,"),
             new Found(PiiType.PIN_CODE, "560034"),
-            new Found(PiiType.ADDRESS, "IN"),
             new Found(PiiType.PERSON, "Meera Longname Samplewala"),
             new Found(PiiType.ADDRESS, "12 Test Lane"));
+  }
+
+  @Test
+  void detect_issuedToHeading_findsBlock() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Issued To :"),
+            Layouts.lineEndingAt(550, 112, "Rohan Fixturekar"),
+            Layouts.lineEndingAt(550, 124, "7 Sample Road, Test Nagar"));
+
+    assertThat(run(layer).found())
+        .containsExactly(
+            new Found(PiiType.PERSON, "Rohan Fixturekar"),
+            new Found(PiiType.ADDRESS, "7 Sample Road, Test Nagar"));
+  }
+
+  // Some invoices repeat the address for a window envelope, without a heading and wrapped
+  // differently, so its lines aren't copies of the labelled ones.
+  @Test
+  void detect_blockRepeatedWithoutHeading_isFoundByTheName() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(60, 100, "ROHAN Fixturekar"),
+            Layouts.line(350, 104, "Invoice Date 1"),
+            Layouts.line(60, 112, "7 Sample Road, Test"),
+            Layouts.line(350, 118, "Total 2"),
+            Layouts.line(60, 124, "Nagar"),
+            Layouts.line(60, 160, "Thank you for shopping"),
+            Layouts.line(40, 200, "Issued To"),
+            Layouts.line(40, 212, "Rohan Fixturekar"),
+            Layouts.line(40, 224, "7 Sample Road, Test Nagar"));
+
+    assertThat(run(layer).found())
+        .containsExactlyInAnyOrder(
+            new Found(PiiType.PERSON, "ROHAN Fixturekar"),
+            new Found(PiiType.ADDRESS, "7 Sample Road, Test"),
+            new Found(PiiType.ADDRESS, "Nagar"),
+            new Found(PiiType.PERSON, "Rohan Fixturekar"),
+            new Found(PiiType.ADDRESS, "7 Sample Road, Test Nagar"));
+  }
+
+  @Test
+  void detect_nameInsideLongerLine_startsNoBlock() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To"),
+            Layouts.line(40, 112, "Rohan Fixturekar"),
+            Layouts.line(40, 160, "Dear Rohan Fixturekar"),
+            Layouts.line(40, 172, "Thank you for shopping"));
+
+    assertThat(run(layer).found()).containsExactly(new Found(PiiType.PERSON, "Rohan Fixturekar"));
+  }
+
+  @Test
+  void detect_countryAtLineEnd_staysReadable() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To"),
+            Layouts.line(40, 112, "Rohan Fixturekar"),
+            Layouts.line(40, 124, "Shop IN Sample Mall, INDIA"),
+            Layouts.line(40, 136, "in"),
+            Layouts.line(40, 148, "IN"));
+
+    assertThat(run(layer).found())
+        .containsExactly(
+            new Found(PiiType.PERSON, "Rohan Fixturekar"),
+            new Found(PiiType.ADDRESS, "Shop IN Sample Mall,"));
   }
 
   @Test
@@ -260,8 +326,7 @@ class AddressBlockDetectorTest {
     assertThat(run(layer).found())
         .containsExactly(
             new Found(PiiType.PERSON, "Rohan Fixturekar"),
-            new Found(PiiType.ADDRESS, "Pune-Maharashtra"),
-            new Found(PiiType.ADDRESS, "India"));
+            new Found(PiiType.ADDRESS, "Pune-Maharashtra"));
   }
 
   @Test
