@@ -99,11 +99,14 @@ final class BuyerDetails {
   private final Set<String> values;
   private final Set<String> places;
   private final Set<Set<String>> names;
+  private final boolean known;
 
-  private BuyerDetails(Set<String> values, Set<String> places, Set<Set<String>> names) {
+  private BuyerDetails(
+      Set<String> values, Set<String> places, Set<Set<String>> names, boolean known) {
     this.values = Set.copyOf(values);
     this.places = Set.copyOf(places);
     this.names = Set.copyOf(names);
+    this.known = known;
   }
 
   /**
@@ -113,6 +116,7 @@ final class BuyerDetails {
     var values = new HashSet<String>();
     var places = new HashSet<String>();
     var names = new HashSet<Set<String>>();
+    boolean known = false;
     for (TextPage page : layer.pages()) {
       PageLayout layout = PageLayout.of(page);
       for (PageLayout.Block block :
@@ -128,7 +132,7 @@ final class BuyerDetails {
         while (at < lines.size() - 1 && isNameLabel(lines.get(at))) {
           at++;
         }
-        addName(lines.get(at), values, names);
+        known |= addName(lines.get(at), values, names);
         String[] first = lines.get(at).split(",", 2);
         var address = new ArrayList<String>(lines.subList(at + 1, lines.size()));
         if (first.length > 1) {
@@ -138,38 +142,46 @@ final class BuyerDetails {
       }
     }
     values.removeIf(PiiWords::isTooShort);
-    return new BuyerDetails(values, places, names);
+    return new BuyerDetails(values, places, names, known);
   }
 
   private static boolean isNameLabel(String line) {
     return NOT_NAMES.containsAll(List.of(LeakChecker.canonical(line).split(" ")));
   }
 
-  /** Adds the name {@code line} starts with, or nothing if it looks like something else. */
-  private static void addName(String line, Set<String> values, Set<Set<String>> names) {
+  /**
+   * Adds the name {@code line} starts with, if any.
+   *
+   * @return whether it is surely a name; words before an address or contact word may not be
+   */
+  private static boolean addName(String line, Set<String> values, Set<Set<String>> names) {
     // The street can follow the name on the same line, after a comma or its first number.
     String name = line.split("[,\\d]", 2)[0];
-    List<String> all = List.of(LeakChecker.canonical(name).split(" "));
-    if (all.stream().anyMatch(NAMELESS::contains)) {
-      return;
-    }
+    // canonical() splits words of some scripts into single letters.
+    boolean otherScript =
+        !PiiWords.isTooShort(name)
+            && name.codePoints().anyMatch(c -> c > 127 && Character.isLetter(c));
+    boolean sure = true;
     var words = new LinkedHashSet<String>();
-    for (String word : all) {
+    for (String word : LeakChecker.canonical(name).split(" ")) {
+      if (NAMELESS.contains(word)) {
+        sure = false;
+        break;
+      }
       if (word.length() > 1 && !NOT_NAMES.contains(word)) {
         words.add(word);
       }
     }
-    // canonical() splits words of some scripts into single letters.
-    boolean otherScript = name.codePoints().anyMatch(c -> c > 127 && Character.isLetter(c));
-    if (words.isEmpty() && !otherScript) {
-      return;
-    }
-    names.add(Set.copyOf(words));
-    // As printed too: initials and words that canonical() splits up count only there.
-    values.add(name);
     if (!words.isEmpty()) {
       values.add(String.join(" ", words));
+      names.add(Set.copyOf(words));
     }
+    if (words.isEmpty() && !otherScript) {
+      return false;
+    }
+    // As printed too: initials and words that canonical() splits up count only there.
+    values.add(name);
+    return sure;
   }
 
   private static void addLine(String line, Set<String> values) {
@@ -255,9 +267,9 @@ final class BuyerDetails {
     return !phones(text).isEmpty() || !emails(text).isEmpty();
   }
 
-  /** Whether no buyer name was found, so nothing can be ruled out as the buyer's. */
+  /** Whether no sure buyer name was found, so nothing can be ruled out as the buyer's. */
   boolean isUnknown() {
-    return names.isEmpty();
+    return !known;
   }
 
   /** Whether {@code text} holds the buyer's name, phone, email or a numbered part of the street. */

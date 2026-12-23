@@ -391,6 +391,26 @@ class SellerBlockTaggerTest {
   }
 
   @Test
+  void tag_nameAndAddressOnOneLineWithoutComma_nameIsStillRecognised() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, "Rohan Fixturekar Flat 12 Test Lane"),
+            Layouts.line(40, 200, "Sold By :"),
+            Layouts.line(40, 212, "Fixture Traders LLP"),
+            Layouts.line(40, 224, "Rohan Fixturekar"),
+            Layouts.line(40, 236, "Somewhere Else"),
+            Layouts.line(320, 100, "Ship To :"),
+            Layouts.line(320, 112, "Aarav Testwala"),
+            Layouts.line(320, 200, "Ship From :"),
+            Layouts.line(320, 212, "Fixturekar Rohan"));
+
+    assertThat(tagged(layer, "Fixture Traders LLP")).isTrue();
+    assertThat(tagged(layer, "Somewhere Else")).isFalse();
+    assertThat(tagged(layer, "Fixturekar Rohan")).isFalse();
+  }
+
+  @Test
   void tag_labelAboveTheBuyersName_isSkipped() {
     TextLayer layer =
         Layouts.page(
@@ -431,7 +451,8 @@ class SellerBlockTaggerTest {
         "Mr.",
         "Phone: 9876543210",
         "Email: someone@buyer.example",
-        "R K"
+        "R K",
+        "नं. 12 Test Lane"
       })
   void tag_buyerBlockWithoutName_leavesWeakBlocksUntagged(String firstLine) {
     TextLayer layer =
