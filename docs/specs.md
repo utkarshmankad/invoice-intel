@@ -1,6 +1,6 @@
 # Invoice Intel — Product Specification
 
-> Status: Draft v0.3 · Owner: Utkarsh Mankad · Last updated: 2026-10-28
+> Status: Draft v0.4 · Owner: Utkarsh Mankad · Last updated: 2026-12-23
 >
 > This document defines **what** the system does and **why**. It deliberately avoids
 > implementation detail — that lives in `architecture.md`. Execution order lives in `plan.md`.
@@ -142,7 +142,7 @@ Exact column names must be verified on receipt and mapped in configuration, not 
 | `quantity` | decimal | yes |
 | `discount` | decimal | no |
 | `netAmount` | decimal | yes |
-| `taxLines[]` | list of `{type: CGST\|SGST\|IGST\|UTGST\|CESS\|VAT\|CST, rate, amount}` | yes |
+| `taxLines[]` | list of `{type: CGST\|SGST\|IGST\|UTGST\|CESS\|VAT\|CST\|SERVICE_TAX, rate, amount}` | yes |
 | `lineTotal` | decimal | yes |
 
 Shipping/convenience charges are represented as line items with a `chargeType` flag.
@@ -354,3 +354,4 @@ revision is recorded in this document.
 | 0.1 | 2026-10-28 | Initial draft. |
 | 0.2 | 2026-10-28 | Local-first execution with remote LLM APIs (§8.2). Fly.io deployment planned as Phase 2. PII-1 tightened to cover all remote LLM APIs. Added NFR-10 to NFR-12 and risks R8, R9. |
 | 0.3 | 2026-10-28 | Added NFR-13: trunk-based development with CI merge gates (coverage ≥ 85%, unit, integration, security, smoke, performance), requested by the owner. |
+| 0.4 | 2026-12-23 | §5.2: added `SERVICE_TAX` to the `taxLines[]` types, for pre-GST service invoices (owner decision, found while labelling D5). |

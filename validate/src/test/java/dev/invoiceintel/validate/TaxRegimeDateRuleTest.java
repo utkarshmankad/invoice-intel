@@ -52,6 +52,7 @@ class TaxRegimeDateRuleTest {
     "2017-06-30, VAT, PASS",
     "2017-06-30, CST, PASS",
     "2017-06-30, VAT CESS, PASS",
+    "2017-06-30, SERVICE_TAX CESS, PASS",
     "2017-06-30, VAT IGST, FAIL",
     // first GST day
     "2017-07-01, CGST SGST, PASS",

@@ -1,6 +1,6 @@
 package dev.invoiceintel.common.extraction;
 
-/** Kind of tax on a line (specs.md §5.2). VAT and CST appear only on pre-GST invoices. */
+/** Kind of tax on a line (specs.md §5.2). VAT, CST and service tax belong to the pre-GST regime. */
 public enum TaxType {
   CGST,
   SGST,
@@ -8,5 +8,6 @@ public enum TaxType {
   UTGST,
   CESS,
   VAT,
-  CST
+  CST,
+  SERVICE_TAX
 }
