@@ -171,6 +171,9 @@ class SellerBlockTaggerTest {
         "Rohan Fixturekar             | 9 Other Road",
         "ROHAN FIXTUREKAR,            | 9 Other Road",
         "Someone Else                 | 12 Test Lane",
+        // OCR joined or split the words.
+        "RohanFixturekar              | 9 Other Road",
+        "Someone Else                 | 12 TestLane",
       })
   void tag_blockWithBuyerDetails_isNeverSellerData(String first, String second) {
     TextLayer layer =
@@ -188,6 +191,58 @@ class SellerBlockTaggerTest {
             Layouts.lineCentredAt(297, 712, second));
 
     assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Rohan Fixturekar", "Flat 12 Test Lane"})
+  void tag_buyerAddressOnOneLine_isComparedByItsParts(String shipFrom) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, "Rohan Fixturekar, Flat 12 Test Lane, Pune, Maharashtra 411001"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, shipFrom),
+            Layouts.line(40, 224, "Pune, Maharashtra 411001"));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @Test
+  void tag_buyerLineBelowSellerIds_endsTheSellerBlock() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Billing Address :"),
+            Layouts.lineEndingAt(550, 112, "Rohan Fixturekar"),
+            Layouts.lineEndingAt(550, 124, "12 Test Lane"),
+            Layouts.line(40, 200, "Sold By :"),
+            Layouts.line(40, 212, "Fixture Traders LLP"),
+            Layouts.line(40, 224, "PAN No: FIXTUREPAN"),
+            Layouts.line(40, 236, "Rohan  Fixturekar"),
+            Layouts.line(40, 248, "Somewhere Else"));
+
+    assertThat(tagged(layer, "Fixture Traders LLP")).isTrue();
+    assertThat(tagged(layer, "PAN No: FIXTUREPAN")).isTrue();
+    assertThat(tagged(layer, "Somewhere Else")).isFalse();
+    String text = PageText.of(layer.pages().getFirst()).text();
+    int at = text.lastIndexOf("Rohan Fixturekar");
+    assertThat(
+            DocumentContext.of(DocumentId.random(), layer)
+                .isSellerData(new PiiSpan(1, at, at + 16, PiiType.PERSON, "t")))
+        .isFalse();
+  }
+
+  @Test
+  void tag_sharedFloorOrCity_doesNotMakeABlockTheBuyers() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Billing Address :"),
+            Layouts.lineEndingAt(550, 112, "Rohan Fixturekar"),
+            Layouts.lineEndingAt(550, 124, "8th Floor, 12 Test Lane"),
+            Layouts.lineEndingAt(550, 136, "Pune"),
+            Layouts.lineCentredAt(297, 700, "Registered Office : Fixture Services"),
+            Layouts.lineCentredAt(297, 712, "8th Floor, Test Center, Pune"));
+
+    assertThat(tagged(layer, "8th Floor, Test Center, Pune")).isTrue();
   }
 
   @Test
