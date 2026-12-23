@@ -347,14 +347,16 @@ stores the result as `sellerRanges` (`TextRange`: page and `[start, end)` of `Pa
 also covers other text stays, for recall). Filtering of seller spans from all detectors happens
 in `SpanMerger` (M2.4) or the PII stage, not in each detector; `AddressBlockDetector` also drops
 its own seller spans. `AddressBlockDetector` anchors: "Billing Address", "Shipping Address",
-"Delivery Address", "Ship To", "Bill To", "Deliver To"; a block ends at section labels (Order,
+"Delivery Address", "Ship To", "Bill To", "Deliver To", "Issued To"; a block ends at section labels (Order,
 Invoice, Credit/Debit Note, Place of Supply/Delivery, State/UT Code, Amount, Total), any anchor or
 an ID label (a buyer GSTIN/PAN is left to the checksum and regex rules). Text after the anchor on
 its line counts as the first line. The first line is `PERSON` (`address-block:name`); lines
 labelled Phone/Mobile/Ph/Tel/Contact or Email/Mail type the value after the label as `PHONE`/
 `EMAIL` instead of `ADDRESS`; other words are `ADDRESS` (`address-block:street`, city included),
 except six-digit or 3+3-digit numbers (`PIN_CODE`, `address-block:pin`) and words wholly covered
-by a state/UT name, which are kept (specs §6.1). The "State/UT Code" line is not PII. Adjacent
+by a state/UT name, which are kept (specs §6.1), and the country ("IN", "India") at the end of a
+line, which is kept too (ADR-38). A line that is only a buyer name found in such a block starts
+another block, on any page: some invoices repeat the address without a heading (ADR-38). The "State/UT Code" line is not PII. Adjacent
 words of one type form one span, so spans never run across another column's text.
 
 `SpanMerger` unions overlapping spans, keeps the most specific type, and expands spans to
@@ -364,7 +366,7 @@ whole words. Bias is toward recall (spec §6.3).
 in the address block and miss it in a greeting, so each value outside seller data is searched on
 all pages with the leak check's matching, and every uncovered copy becomes a span of the same type
 with detector `copy`. Copies are searched for too, until nothing new turns up. Left readable:
-copies wholly inside seller data (spec §6.1), values that are a state name (kept, §6.1), and
+copies wholly inside seller data (spec §6.1), values that are a state name (kept, §6.1) or the country (ADR-38), and
 values of one character or of fewer than 6 digits, because hiding every "2" would destroy
 quantities and amounts.
 
@@ -403,7 +405,9 @@ may overlap or repeat until `SpanMerger` (M2.4). Rules worth knowing:
   Aadhaar need checksums, M2.2).
 - Order numbers: the marketplace `NNN-NNNNNNN-NNNNNNN` form, or any code with a digit after an
   "Order Number/No/ID/#" label. Invoice numbers: a code with a digit after an "Invoice",
-  "Credit Note", "Debit Note" or "Bill" number label.
+  "Credit Note", "Debit Note" or "Bill" number label, or (credit notes) a code with a letter and a
+  digit right after the marketplace order number under an "Original Invoice" heading
+  (`regex:original-invoice`).
 - Seller values (seller PAN, seller PIN, a pre-GST seller TIN that looks like a landline) are
   found too; seller-block tagging (M2.3) removes them. Patterns avoid nested quantifiers (ReDoS).
 
@@ -1663,6 +1667,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-35 | Leak-check failures are explained by a separate, free `app` step that looks for the document's vault values in the redacted text the model was sent; the leak check itself is unchanged (owner decision 2026-12-23, M5.6) | Store or log the failed answer; add the matched field to the failure; loosen the check for city names or seller data at once | The first M5.6 run failed 6 of 20 documents with `PII_LEAK` and nothing said whether values had leaked. The answer may hold PII, so it stays discarded (PII-6, PII-8). The redacted text is already stored, so the step costs no model call and also covers documents that passed. Limit: a value the model wrote without seeing it is only reported as unexplained |
 | ADR-36 | Every copy of a detected value is hidden outside seller data (`CopyFinder`), and the leak check ignores a `PERSON` or `ADDRESS` value that is readable in the seller data the model was sent (owner decision 2026-12-23, M5.6) | Better detectors only; hide copies in seller data too; exempt every type; exempt ordinary words by a list | The leak diagnosis of the first M5.6 run found values hidden in one place and readable in another, in passed documents too, which breaks PII-1. All 6 `PII_LEAK` failures involved NER names or places, most also in seller data, which is not PII (§6.1) and which the extraction needs. Limits: short numbers and state names are not spread, so they stay readable; common words an over-eager detector found are now hidden everywhere (PII precision shows the cost); a buyer value equal to seller data no longer fails the document |
 | ADR-37 | The PII scoring step also reports why each expected occurrence was missed, as counts per type and reason; what counts as missed is unchanged (owner decision 2026-12-23, M5.6) | A separate step with its own property; print the missed values; stop counting seller data and state names as missed at once | The recheck after ADR-36 scored 86.9% recall on the 20 labels (target ≥ 99%), and the counts couldn't tell a real leak from text the spec keeps readable. The step already holds the labels, the page text and the spans, so it needs no new command, model call or access to the vault. Limit: the seller reasons rely on the seller tagging itself, so `SELLER_ONLY` is a sign of a mis-tagged block, not proof |
+| ADR-38 | The country ("IN", "India") stays readable at the end of an address line and isn't spread by `CopyFinder` (owner decision 2026-12-24, M5.6); a buyer name found under a heading also marks the same address printed again without one | Keep hiding the country; stop spreading two-letter values; one rule per invoice template | Once right-aligned blocks were found, recall rose from 86.9% to 98.0% but precision fell from 75.0% to 59.7%: 66 of 171 wrong spans were two-letter address spans, the "IN" under each address and copies of it in ordinary text. The country identifies nobody on Indian invoices. The repeated address is wrapped differently, so it is no copy of the labelled one. Limit: a line right under a name that stands alone is hidden even if it isn't an address (recall bias) |
 
 ---
 

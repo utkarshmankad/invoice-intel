@@ -131,7 +131,7 @@ class CopyFinderTest {
 
   /** Amounts, quantities and state names must survive: extraction and tax rules need them. */
   @ParameterizedTest
-  @ValueSource(strings = {"42", "12345", "A", "Karnataka", "West Bengal"})
+  @ValueSource(strings = {"42", "12345", "A", "Karnataka", "West Bengal", "IN", "India"})
   void addCopies_valueTooCommonOrAState_isNotSpread(String value) {
     assertThat(
             copies(

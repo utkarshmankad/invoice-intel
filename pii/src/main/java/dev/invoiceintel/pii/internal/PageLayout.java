@@ -5,6 +5,7 @@ import dev.invoiceintel.text.Word;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -116,26 +117,52 @@ public final class PageLayout {
       if (!rest.isEmpty()) {
         lines.add(rest);
       }
-      Fragment previous = anchor;
-      for (int g = f + 1; g < fragments.size(); g++) {
-        Fragment next = fragments.get(g);
-        if (next.row() == anchor.row() || !aligned(anchor, next, alignment)) {
-          continue;
-        }
-        if (Labels.prefixEnd(next.text(), stops) >= 0) {
-          break;
-        }
-        double unit = Math.max(previous.height(), next.height());
-        if (next.top() - previous.bottom() > BLOCK_GAP * unit
-            && Labels.prefixEnd(next.text(), bridges) < 0) {
-          break;
-        }
-        lines.add(next.words());
-        previous = next;
-      }
+      lines.addAll(linesBelow(f, stops, bridges, alignment));
       blocks.add(new Block(anchorWords, lines));
     }
     return blocks;
+  }
+
+  /**
+   * Blocks that start at a line whose whole text matches {@code heading}, ended as in {@link
+   * #blocks}. Such a line is content itself: it is the block's first line.
+   */
+  public List<Block> blocksFrom(
+      Predicate<String> heading, List<String> stops, Alignment alignment) {
+    var blocks = new ArrayList<Block>();
+    for (int f = 0; f < fragments.size(); f++) {
+      if (heading.test(fragments.get(f).text())) {
+        var lines = new ArrayList<List<Integer>>();
+        lines.add(fragments.get(f).words());
+        lines.addAll(linesBelow(f, stops, List.of(), alignment));
+        blocks.add(new Block(List.of(), lines));
+      }
+    }
+    return blocks;
+  }
+
+  private List<List<Integer>> linesBelow(
+      int f, List<String> stops, List<String> bridges, Alignment alignment) {
+    Fragment anchor = fragments.get(f);
+    var lines = new ArrayList<List<Integer>>();
+    Fragment previous = anchor;
+    for (int g = f + 1; g < fragments.size(); g++) {
+      Fragment next = fragments.get(g);
+      if (next.row() == anchor.row() || !aligned(anchor, next, alignment)) {
+        continue;
+      }
+      if (Labels.prefixEnd(next.text(), stops) >= 0) {
+        break;
+      }
+      double unit = Math.max(previous.height(), next.height());
+      if (next.top() - previous.bottom() > BLOCK_GAP * unit
+          && Labels.prefixEnd(next.text(), bridges) < 0) {
+        break;
+      }
+      lines.add(next.words());
+      previous = next;
+    }
+    return lines;
   }
 
   /**
