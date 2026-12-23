@@ -13,7 +13,7 @@ public enum HeaderField {
   SELLER_NAME("sellerName", Kind.TEXT),
   SELLER_GSTIN("sellerGstin", Kind.TEXT),
   SELLER_PAN("sellerPan", Kind.TEXT),
-  SELLER_ADDRESS("sellerAddress", Kind.TEXT),
+  SELLER_ADDRESS("sellerAddress", Kind.ADDRESS),
   PLACE_OF_SUPPLY("placeOfSupply", Kind.TEXT),
   PLACE_OF_DELIVERY("placeOfDelivery", Kind.TEXT),
   BUYER_STATE("buyerState", Kind.TEXT),
@@ -31,6 +31,11 @@ public enum HeaderField {
   public enum Kind {
     /** Trimmed, whitespace collapsed, case ignored. */
     TEXT,
+    /**
+     * TEXT that also ignores punctuation, spacing and a country at the end; every word and number
+     * must still match, in order (ADR-40).
+     */
+    ADDRESS,
     /**
      * Pseudonymized identifiers: the caller tokenizes the label value with the run's keyset first
      * (§9.2); compared exactly after trimming.
