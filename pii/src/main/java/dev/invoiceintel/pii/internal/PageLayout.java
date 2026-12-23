@@ -34,6 +34,9 @@ public final class PageLayout {
   /** The same limit for a centred footer, whose lines are set wider apart. */
   static final double FOOTER_GAP = 2.4;
 
+  /** How far below the footer's last line a bridged contact line may be, in heights. */
+  static final double FOOTER_BRIDGE = 5.0;
+
   /** Room for a signature between the "For ..." line and its caption, in heights. */
   static final double SIGNATURE_GAP = 12.0;
 
@@ -191,8 +194,11 @@ public final class PageLayout {
         break;
       }
       double unit = Math.max(previous.height(), next.height());
-      if (next.top() - previous.bottom() > maxGap * unit
-          && Labels.prefixEnd(next.text(), bridges) < 0) {
+      double gap = next.top() - previous.bottom();
+      boolean bridged =
+          Labels.prefixEnd(next.text(), bridges) >= 0
+              && (alignment != Alignment.CENTRE || gap <= FOOTER_BRIDGE * unit);
+      if (gap > maxGap * unit && !bridged) {
         break;
       }
       lines.add(next.words());

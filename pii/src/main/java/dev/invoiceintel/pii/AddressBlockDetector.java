@@ -40,6 +40,7 @@ public final class AddressBlockDetector implements PiiDetector {
               Labels.SECTION_LABELS,
               Labels.BUYER_ANCHORS,
               Labels.SELLER_ANCHORS,
+              Labels.SHIP_FROM_ANCHORS,
               Labels.SELLER_ID_LABELS)
           .flatMap(List::stream)
           .toList();
