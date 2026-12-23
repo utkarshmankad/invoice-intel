@@ -157,6 +157,40 @@ class AddressBlockDetectorTest {
             new Found(PiiType.PIN_CODE, "600 042"));
   }
 
+  // The usual marketplace layout: the buyer blocks share a right edge, so every line starts at a
+  // different place.
+  @Test
+  void detect_rightAlignedBuyerBlock_findsEveryLineAndLeavesSellerAlone() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Sold By :"),
+            Layouts.line(40, 112, "Fixture Traders LLP"),
+            Layouts.line(40, 124, "9 Warehouse Road"),
+            Layouts.line(40, 136, "Pune, Maharashtra, 411099"),
+            Layouts.lineEndingAt(550, 100, "Billing Address :"),
+            Layouts.lineEndingAt(550, 112, "Om Test"),
+            Layouts.lineEndingAt(550, 124, "Flat 101, Example Residency, Long Sample Road"),
+            Layouts.lineEndingAt(550, 136, "Bengaluru, KARNATAKA, 560034"),
+            Layouts.lineEndingAt(550, 148, "IN"),
+            Layouts.lineEndingAt(550, 160, "State/UT Code: 29"),
+            Layouts.lineEndingAt(550, 184, "Shipping Address :"),
+            Layouts.lineEndingAt(550, 196, "Meera Longname Samplewala"),
+            Layouts.lineEndingAt(550, 208, "12 Test Lane"),
+            Layouts.lineEndingAt(550, 232, "Not in the block"));
+
+    Run run = run(layer);
+
+    assertThat(run.found())
+        .containsExactlyInAnyOrder(
+            new Found(PiiType.PERSON, "Om Test"),
+            new Found(PiiType.ADDRESS, "Flat 101, Example Residency, Long Sample Road"),
+            new Found(PiiType.ADDRESS, "Bengaluru,"),
+            new Found(PiiType.PIN_CODE, "560034"),
+            new Found(PiiType.ADDRESS, "IN"),
+            new Found(PiiType.PERSON, "Meera Longname Samplewala"),
+            new Found(PiiType.ADDRESS, "12 Test Lane"));
+  }
+
   @Test
   void detect_ocrSplitAnchorAndNameOnAnchorLine_findsBlock() {
     TextLayer layer =

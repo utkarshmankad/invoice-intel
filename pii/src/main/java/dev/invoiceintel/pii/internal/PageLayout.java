@@ -22,11 +22,20 @@ public final class PageLayout {
   /** A horizontal gap wider than this many heights splits a row into fragments (columns). */
   static final double COLUMN_GAP = 2.0;
 
-  /** A fragment belongs to a block's column if its left edge is this close, in heights. */
+  /**
+   * A fragment belongs to a block's column if an edge is this close to the anchor's, in heights.
+   */
   static final double ALIGN_TOLERANCE = 3.0;
 
   /** A vertical gap above a line of more than this many heights ends a block. */
   static final double BLOCK_GAP = 1.8;
+
+  /** The edges by which a line can line up with its block's anchor. */
+  public enum Alignment {
+    LEFT,
+    /** Also right-aligned blocks, whose lines all start at different places. */
+    LEFT_OR_RIGHT
+  }
 
   /**
    * Consecutive words of one row and column.
@@ -34,7 +43,13 @@ public final class PageLayout {
    * @param words indices into the page's word list, left to right
    */
   public record Fragment(
-      int row, List<Integer> words, String text, double left, double top, double bottom) {
+      int row,
+      List<Integer> words,
+      String text,
+      double left,
+      double right,
+      double top,
+      double bottom) {
 
     public Fragment {
       words = List.copyOf(words);
@@ -85,7 +100,8 @@ public final class PageLayout {
    * the anchor's column, up to a line that starts with one of {@code stops} or a vertical gap. A
    * line after a gap that starts with one of {@code bridges} continues the block instead.
    */
-  public List<Block> blocks(List<String> anchors, List<String> stops, List<String> bridges) {
+  public List<Block> blocks(
+      List<String> anchors, List<String> stops, List<String> bridges, Alignment alignment) {
     var blocks = new ArrayList<Block>();
     for (int f = 0; f < fragments.size(); f++) {
       Fragment anchor = fragments.get(f);
@@ -103,7 +119,7 @@ public final class PageLayout {
       Fragment previous = anchor;
       for (int g = f + 1; g < fragments.size(); g++) {
         Fragment next = fragments.get(g);
-        if (next.row() == anchor.row() || !aligned(anchor, next)) {
+        if (next.row() == anchor.row() || !aligned(anchor, next, alignment)) {
           continue;
         }
         if (Labels.prefixEnd(next.text(), stops) >= 0) {
@@ -147,8 +163,11 @@ public final class PageLayout {
     anchor.words().stream().filter(index -> !rest.contains(index)).forEach(anchorWords::add);
   }
 
-  private static boolean aligned(Fragment anchor, Fragment other) {
-    return Math.abs(other.left() - anchor.left()) <= ALIGN_TOLERANCE * anchor.height();
+  private static boolean aligned(Fragment anchor, Fragment other, Alignment alignment) {
+    double tolerance = ALIGN_TOLERANCE * anchor.height();
+    return Math.abs(other.left() - anchor.left()) <= tolerance
+        || (alignment == Alignment.LEFT_OR_RIGHT
+            && Math.abs(other.right() - anchor.right()) <= tolerance);
   }
 
   private List<Fragment> buildFragments() {
@@ -199,15 +218,17 @@ public final class PageLayout {
 
   private Fragment fragment(int row, List<Integer> indices) {
     double left = Double.MAX_VALUE;
+    double right = -Double.MAX_VALUE;
     double top = Double.MAX_VALUE;
     double bottom = -Double.MAX_VALUE;
     for (int index : indices) {
       Word word = words.get(index);
       left = Math.min(left, word.x());
+      right = Math.max(right, word.x() + word.w());
       top = Math.min(top, word.y());
       bottom = Math.max(bottom, word.y() + word.h());
     }
-    return new Fragment(row, indices, text(indices), left, top, bottom);
+    return new Fragment(row, indices, text(indices), left, right, top, bottom);
   }
 
   private double centre(int index) {

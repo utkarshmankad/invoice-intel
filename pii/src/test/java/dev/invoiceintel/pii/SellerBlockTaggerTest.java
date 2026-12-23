@@ -67,6 +67,16 @@ class SellerBlockTaggerTest {
   }
 
   @Test
+  void tag_lineSharingOnlyTheRightEdge_isNotTagged() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Sold By"),
+            Layouts.lineEndingAt(550, 112, "Rohan Fixturekar, 12 Test Lane"));
+
+    assertThat(tagged(layer, "Rohan Fixturekar")).isFalse();
+  }
+
+  @Test
   void tag_noSellerAnchor_tagsNothing() {
     TextLayer layer =
         Layouts.page(

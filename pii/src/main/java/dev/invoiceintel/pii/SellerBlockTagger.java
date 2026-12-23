@@ -27,8 +27,10 @@ public final class SellerBlockTagger {
     for (TextPage page : layer.pages()) {
       PageLayout layout = PageLayout.of(page);
       var words = new ArrayList<Integer>();
+      // Left edge only: a buyer line taken for seller data would stay readable.
       for (PageLayout.Block block :
-          layout.blocks(Labels.SELLER_ANCHORS, STOPS, Labels.SELLER_ID_LABELS)) {
+          layout.blocks(
+              Labels.SELLER_ANCHORS, STOPS, Labels.SELLER_ID_LABELS, PageLayout.Alignment.LEFT)) {
         words.addAll(block.anchorWords());
         block.lines().forEach(words::addAll);
       }

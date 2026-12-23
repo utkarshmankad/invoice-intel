@@ -335,7 +335,9 @@ Implementation (M2.3): text-layer order interleaves the lines of side-by-side co
 buyer), so both blocks are found from word boxes. `pii.internal.PageLayout` groups a page's words
 into rows (vertical centres within 0.5 word heights) and splits rows into fragments at horizontal
 gaps wider than 2 heights. A block is the anchor's fragment plus the following fragments whose
-left edge is within 3 heights of the anchor's, up to a fragment starting with a known label or a
+left edge is within 3 heights of the anchor's (for buyer blocks the left or the right edge,
+because marketplaces print the buyer's address right-aligned; a seller block uses the left edge
+only, because a buyer line taken for seller data would stay readable), up to a fragment starting with a known label or a
 vertical gap above 1.8 heights. Labels match case-insensitively, ignoring spaces and punctuation
 between letters ("BILL ING ADDR ESS"), and must end at a word boundary ("PAN" doesn't match
 "Pankaj"). `SellerBlockTagger` tags "Sold By"/"Seller"/"Supplier" blocks, bridging a gap before
