@@ -1,8 +1,10 @@
 package dev.invoiceintel.pipeline.piiscore;
 
 import dev.invoiceintel.common.DocumentId;
+import dev.invoiceintel.pii.DocumentContext;
 import dev.invoiceintel.pii.PageText;
 import dev.invoiceintel.pii.PiiSpanReader;
+import dev.invoiceintel.pii.TextRange;
 import dev.invoiceintel.pipeline.Stage;
 import dev.invoiceintel.pipeline.internal.StageRunRepository;
 import dev.invoiceintel.text.TextLayer;
@@ -24,6 +26,18 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 public final class PiiScorer {
 
+  /**
+   * A document's counts and why each missed occurrence was missed ({@code expected - found}
+   * entries, ADR-37).
+   */
+  public record Result(PiiScore score, List<PiiMiss> misses) {
+
+    public Result {
+      Objects.requireNonNull(score, "score");
+      misses = List.copyOf(misses);
+    }
+  }
+
   private final JdbcClient jdbc;
   private final StageRunRepository runs;
   private final TextLayerStore layers;
@@ -41,7 +55,7 @@ public final class PiiScorer {
    * Empty when the document isn't in the database or its PII stage never succeeded, so there are no
    * spans to judge (such a document never reached a model either, §6.4).
    */
-  public Optional<PiiScore> score(String sha256, List<LabelSpan> labels) {
+  public Optional<Result> score(String sha256, List<LabelSpan> labels) {
     Optional<DocumentId> document =
         jdbc.sql("SELECT id FROM document WHERE sha256 = ?")
             .param(sha256)
@@ -66,6 +80,11 @@ public final class PiiScorer {
                     new PageSpan(
                         PiiSpanType.valueOf(s.type().name()), s.pageNo(), s.start(), s.end()))
             .toList();
-    return Optional.of(PiiSpanMetric.score(pageTexts, labels, detected));
+    // The stage tagged the same stored layer, so these are the ranges it left readable.
+    List<TextRange> sellerRanges = DocumentContext.of(document.get(), layer.get()).sellerRanges();
+    return Optional.of(
+        new Result(
+            PiiSpanMetric.score(pageTexts, labels, detected),
+            MissClassifier.classify(pageTexts, labels, detected, sellerRanges)));
   }
 }

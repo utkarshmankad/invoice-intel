@@ -50,6 +50,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -152,6 +153,20 @@ class EvalSmokeIT {
     PiiCounts names = pii.total().of(PiiSpanType.PERSON);
     assertThat(names.unlocated()).isEqualTo(ORIGINALS.size());
     assertThat(names.found()).isPositive();
+    // Every missed occurrence has a reason, and no value is written (ADR-37, PII-8).
+    String misses = Files.readString(results.resolve(PiiScoreRun.MISSES_FILE));
+    int explained = 0;
+    for (JsonNode document : JSON.readTree(misses).path("documents")) {
+      for (JsonNode miss : document.path("misses")) {
+        explained += miss.path("count").intValue();
+      }
+    }
+    assertThat(explained)
+        .isEqualTo((int) (pii.total().total().expected() - pii.total().total().found()));
+    assertThat(misses)
+        .contains("\"NOT_ON_PAGE\"")
+        .doesNotContain(labelledValues)
+        .doesNotContain("Not Printed Anywhere");
 
     assertThat(leakDiagnosis.run(results))
         .isEqualTo(new LeakDiagnosisRun.Summary(ORIGINALS.size(), 0, 0));

@@ -1024,6 +1024,21 @@ Command examples:
   `report.md`: recall and precision beside the spec §9 targets, counts per type, and the SHA-256
   of each document with missed PII. Without the file it says that recall isn't reported. A new
   batch deletes the old file.
+- Miss report (ADR-37): the PII scoring step also says why each expected occurrence was missed.
+  `piiscore.MissClassifier` gives every miss the first reason that applies, and the step writes
+  `pii-misses.json` (per SHA-256: type, reason, one word or several, count) and logs one line per
+  group. `eval` doesn't read it. No text or position is written (PII-8).
+
+  | Reason | Meaning |
+  |--------|---------|
+  | `NOT_ON_PAGE` | The label text isn't on its page: label typo or garbled OCR |
+  | `STATE_NAME` | Only a state name is still readable, which is kept on purpose (spec §6.1) |
+  | `PARTLY_HIDDEN` | Less than half is hidden |
+  | `TOO_SHORT` | One character or a number under 6 digits, which also matches quantities and amounts |
+  | `SELLER_SHARED` | In text tagged as seller data; the same words are hidden elsewhere |
+  | `SELLER_ONLY` | In text tagged as seller data and hidden nowhere: the buyer's block may be mis-tagged |
+  | `HIDDEN_ELSEWHERE` | The same words are hidden elsewhere, alone or in a longer value; this copy isn't |
+  | `NEVER_DETECTED` | No detector found the words anywhere in the document |
 - Leak diagnosis (PII-6, ADR-35): a failed leak check discards the answer, so `app.eval.LeakDiagnosisRun`
   explains it from what is stored. `pipeline.leak.LeakDiagnosis` takes every document with a
   succeeded PII run, and `pii.LeakDiagnoser` looks for each of its vault values in the redacted
@@ -1645,6 +1660,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-34 | PII recall and precision are computed in `app`, as a step of their own after the eval batch, which writes counts for the eval to report; the metric moves from `eval` to `pipeline.piiscore`; label text not found on its page counts as missed (owner decisions 2026-12-23) | `eval` reads `text_layer` and `pii_span` over JDBC; scoring inside the batch; reporting unlocated text outside recall | The metric needs the raw page text, which must not leave `app`, and `eval` has no database access (ADR-24, ADR-26). `pipeline` is the only module that may read both `text` and `pii`. A separate step keeps the batch away from labels and lets a corrected label be scored again without another paid batch. Counting unlocated text as missed keeps the recall bias (specs §6.3). Cost: one more owner command. |
 | ADR-35 | Leak-check failures are explained by a separate, free `app` step that looks for the document's vault values in the redacted text the model was sent; the leak check itself is unchanged (owner decision 2026-12-23, M5.6) | Store or log the failed answer; add the matched field to the failure; loosen the check for city names or seller data at once | The first M5.6 run failed 6 of 20 documents with `PII_LEAK` and nothing said whether values had leaked. The answer may hold PII, so it stays discarded (PII-6, PII-8). The redacted text is already stored, so the step costs no model call and also covers documents that passed. Limit: a value the model wrote without seeing it is only reported as unexplained |
 | ADR-36 | Every copy of a detected value is hidden outside seller data (`CopyFinder`), and the leak check ignores a `PERSON` or `ADDRESS` value that is readable in the seller data the model was sent (owner decision 2026-12-23, M5.6) | Better detectors only; hide copies in seller data too; exempt every type; exempt ordinary words by a list | The leak diagnosis of the first M5.6 run found values hidden in one place and readable in another, in passed documents too, which breaks PII-1. All 6 `PII_LEAK` failures involved NER names or places, most also in seller data, which is not PII (§6.1) and which the extraction needs. Limits: short numbers and state names are not spread, so they stay readable; common words an over-eager detector found are now hidden everywhere (PII precision shows the cost); a buyer value equal to seller data no longer fails the document |
+| ADR-37 | The PII scoring step also reports why each expected occurrence was missed, as counts per type and reason; what counts as missed is unchanged (owner decision 2026-12-23, M5.6) | A separate step with its own property; print the missed values; stop counting seller data and state names as missed at once | The recheck after ADR-36 scored 86.9% recall on the 20 labels (target ≥ 99%), and the counts couldn't tell a real leak from text the spec keeps readable. The step already holds the labels, the page text and the spans, so it needs no new command, model call or access to the vault. Limit: the seller reasons rely on the seller tagging itself, so `SELLER_ONLY` is a sign of a mis-tagged block, not proof |
 
 ---
 

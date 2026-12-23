@@ -45,6 +45,7 @@ class PiiScoreRunTest {
         .hasMessageNotContaining("secret")
         .hasNoCause();
     assertThat(output.resolve(PiiScoreRun.FILE)).doesNotExist();
+    assertThat(output.resolve(PiiScoreRun.MISSES_FILE)).doesNotExist();
   }
 
   @Test
