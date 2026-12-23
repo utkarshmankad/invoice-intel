@@ -6,6 +6,7 @@ import dev.invoiceintel.text.TextLayer;
 import dev.invoiceintel.text.TextPage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -16,8 +17,10 @@ import java.util.stream.Stream;
  * its contact lines, and the "For &lt;company&gt;" line above "Authorized Signatory". Seller name,
  * address and IDs are not PII (specs.md §6.1).
  *
- * <p>The three ADR-39 kinds are skipped when they hold {@link BuyerDetails}, and a "Sold By" block
- * ends there.
+ * <p>A "Sold By" block ends where {@link BuyerDetails} start. The other kinds are weaker evidence,
+ * so they count only when the document shows the buyer's name and the part doesn't hold any of
+ * them. A footer or signature line must also start with the seller's name or a company name, and
+ * "Ship From" lines with a phone number or email address never count.
  */
 public final class SellerBlockTagger {
 
@@ -30,38 +33,90 @@ public final class SellerBlockTagger {
           .flatMap(List::stream)
           .toList();
 
+  private static final Pattern COMPANY = Pattern.compile("(?i)\\b(?:limited|ltd|llp)\\b");
+
   /** Ranges of each page's {@link PageText} that hold seller data. */
   public List<TextRange> tag(TextLayer layer) {
     BuyerDetails buyer = BuyerDetails.of(layer, STOPS);
     var ranges = new ArrayList<TextRange>();
+    List<String> sellers = sellerNames(layer, buyer);
     for (TextPage page : layer.pages()) {
       PageLayout layout = PageLayout.of(page);
       var words = new ArrayList<Integer>();
-      // Left edge only: a buyer line taken for seller data would stay readable.
-      layout
-          .blocks(Labels.SELLER_ANCHORS, STOPS, Labels.SELLER_ID_LABELS, PageLayout.Alignment.LEFT)
-          .forEach(block -> words.addAll(wordsUpToBuyer(layout, block, buyer)));
-      // These headings are weaker evidence, so the buyer's own details overrule them (ADR-39).
-      Stream.of(
-              layout
-                  .blocks(Labels.SHIP_FROM_ANCHORS, STOPS, List.of(), PageLayout.Alignment.LEFT)
-                  .stream()
-                  .map(SellerBlockTagger::words),
-              layout
-                  .blocks(
-                      Labels.COMPANY_FOOTER_ANCHORS,
-                      STOPS,
-                      Labels.COMPANY_CONTACT_LABELS,
-                      PageLayout.Alignment.CENTRE)
-                  .stream()
-                  .map(SellerBlockTagger::words),
-              layout.linesCaptioned("For", Labels.SIGNATURE_LABELS).stream())
-          .flatMap(blocks -> blocks)
-          .filter(block -> !buyer.in(layout.text(block)))
-          .forEach(words::addAll);
+      soldBy(layout).forEach(block -> words.addAll(wordsUpToBuyer(layout, block, buyer)));
+      if (!buyer.isUnknown()) {
+        weakParts(layout, sellers).stream()
+            .filter(part -> !buyer.mayBeIn(layout.text(part.words())))
+            .forEach(part -> words.addAll(part.sellerWords()));
+      }
       ranges.addAll(WordRuns.ranges(PageText.of(page), words));
     }
     return List.copyOf(ranges);
+  }
+
+  /**
+   * A part of the page that is probably the seller's.
+   *
+   * @param words all its words, to look for the buyer in
+   * @param sellerWords the words to tag
+   */
+  private record Part(List<Integer> words, List<Integer> sellerWords) {}
+
+  private static List<Part> weakParts(PageLayout layout, List<String> sellers) {
+    var parts = new ArrayList<Part>();
+    for (PageLayout.Block block :
+        layout.blocks(Labels.SHIP_FROM_ANCHORS, STOPS, List.of(), PageLayout.Alignment.LEFT)) {
+      var words = new ArrayList<Integer>(block.anchorWords());
+      block.lines().stream()
+          .filter(line -> !BuyerDetails.hasContact(layout.text(line)))
+          .forEach(words::addAll);
+      parts.add(new Part(words(block), words));
+    }
+    for (PageLayout.Block block :
+        layout.blocks(
+            Labels.COMPANY_FOOTER_ANCHORS,
+            STOPS,
+            Labels.COMPANY_CONTACT_LABELS,
+            PageLayout.Alignment.CENTRE)) {
+      if (!block.lines().isEmpty() && namesSeller(layout.text(block.lines().getFirst()), sellers)) {
+        parts.add(new Part(words(block), words(block)));
+      }
+    }
+    for (List<Integer> line : layout.linesCaptioned("For", Labels.SIGNATURE_LABELS)) {
+      if (namesSeller(layout.text(line), sellers)) {
+        parts.add(new Part(line, line));
+      }
+    }
+    return parts;
+  }
+
+  private static boolean namesSeller(String line, List<String> sellers) {
+    return COMPANY.matcher(line).find()
+        || sellers.stream().anyMatch(LeakChecker.Haystack.of(line)::contains);
+  }
+
+  /** The first line of each "Sold By" block, up to a comma. */
+  private static List<String> sellerNames(TextLayer layer, BuyerDetails buyer) {
+    var names = new ArrayList<String>();
+    for (TextPage page : layer.pages()) {
+      PageLayout layout = PageLayout.of(page);
+      for (PageLayout.Block block : soldBy(layout)) {
+        if (!block.lines().isEmpty()) {
+          String line = layout.text(block.lines().getFirst());
+          String name = line.split(",", 2)[0];
+          if (!buyer.in(line) && !PiiWords.isTooShort(name)) {
+            names.add(name);
+          }
+        }
+      }
+    }
+    return names;
+  }
+
+  // Left edge only: a buyer line taken for seller data would stay readable.
+  private static List<PageLayout.Block> soldBy(PageLayout layout) {
+    return layout.blocks(
+        Labels.SELLER_ANCHORS, STOPS, Labels.SELLER_ID_LABELS, PageLayout.Alignment.LEFT);
   }
 
   private static List<Integer> words(PageLayout.Block block) {
