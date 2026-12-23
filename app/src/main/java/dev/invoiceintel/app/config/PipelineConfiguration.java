@@ -16,8 +16,6 @@ import dev.invoiceintel.storage.BlobStore;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import org.jobrunr.scheduling.JobRequestScheduler;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -29,8 +27,6 @@ import org.springframework.transaction.PlatformTransactionManager;
  */
 @Configuration(proxyBeanMethods = false)
 public class PipelineConfiguration {
-
-  private static final Logger log = LoggerFactory.getLogger(PipelineConfiguration.class);
 
   /** Text stage: text layer, page images and class hint (architecture.md §5.2, §6.2). */
   @Bean
@@ -96,16 +92,7 @@ public class PipelineConfiguration {
    */
   @Bean
   LeakChecker leakChecker(PiiVault vault, JdbcClient jdbc, InvoiceMetrics metrics) {
-    return new LeakChecker(
-        vault,
-        jdbc,
-        (documentId, types) -> {
-          metrics.piiLeak();
-          log.atError()
-              .addKeyValue("documentId", documentId)
-              .addKeyValue("piiTypes", types)
-              .log("PII leak in LLM response");
-        });
+    return new LeakChecker(vault, jdbc, new LeakAlert(metrics));
   }
 
   @Bean

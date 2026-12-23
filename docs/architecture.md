@@ -564,8 +564,8 @@ matches on whole words; a multi-word value also matches with its spaces removed;
 least 6 digits also matches inside a run of digits that only spaces or punctuation separate
 (`+91 98765-43210`). Decrypted values stay in local variables and are never logged, returned or
 put in an exception; an entry that doesn't decrypt throws (fail closed). On a leak the
-`LeakChecker.Listener` is called with the document ID and types; `app` (`PipelineConfiguration`)
-increments the `invoice.pii.leak` counter (§12) and logs an error with `documentId` and
+`LeakChecker.Listener` is called with the document ID and types; `app` (`LeakAlert`)
+increments the `invoice.pii.leak` counter (§12) and logs an error with `documentId` (from the MDC) and
 `piiTypes` only. The caller (`ExtractStageHandler`, M3.8) checks the raw text of every model
 response, the repair retry and invalid answers included, and throws `StageFailedException(PII_LEAK)`, so
 the document becomes `FAILED` in `EXTRACT` with `failure_code = PII_LEAK` and nothing of the
@@ -1011,6 +1011,19 @@ Command examples:
   `report.md`: recall and precision beside the spec §9 targets, counts per type, and the SHA-256
   of each document with missed PII. Without the file it says that recall isn't reported. A new
   batch deletes the old file.
+- Leak diagnosis (PII-6, ADR-35): a failed leak check discards the answer, so `app.eval.LeakDiagnosisRun`
+  explains it from what is stored. `pipeline.leak.LeakDiagnosis` takes every document with a
+  succeeded PII run, and `pii.LeakDiagnoser` looks for each of its vault values in the redacted
+  text the model was sent, with `LeakChecker`'s matching. A value still readable is reported with
+  its type, detectors, a rough shape and its places: `SELLER_DATA` (not PII, §6.3), `ELSEWHERE`
+  (redaction may have missed it), `JOINED_TEXT` (matches only with words run together or digits
+  regrouped) and `ANSWER_FORMAT` (a schema field name, enum constant or token prefix, which any
+  answer may hold). It writes `leak-diagnosis.json` (per SHA-256) and logs the findings grouped; a
+  failed document without a finding counts as unexplained. Values are decrypted into local
+  variables only and never written (PII-7, PII-8). It calls no model and changes nothing:
+  ```bash
+  ./gradlew :app:bootRun --args='--spring.profiles.active=local --jobrunr.background-job-server.enabled=false --invoice-intel.leak-diagnosis.output=data/eval-results'
+  ```
 - Metrics (EVAL-2): per-field exact match (normalized), line-item F1 (match on description
   similarity + amount), straight-through rate, false auto-approval rate, PII recall/precision
   (span overlap ≥ 50%), cost per document, p50/p95 latency.
@@ -1373,6 +1386,10 @@ directory; M6.1),
   every profile; the owner passes both on the `bootRun` command line to score the PII stage at
   start-up instead of serving (§6.9). Can't be combined with `eval-batch`. Never set in the `fly`
   profile.
+- `invoice-intel.leak-diagnosis.output` (ADR-35, `app.eval.LeakDiagnosisProperties`): unset in
+  every profile; the owner passes it on the `bootRun` command line to explain leak failures at
+  start-up instead of serving (§6.9). Can't be combined with `eval-batch` or `pii-score`. Never set
+  in the `fly` profile.
 - The `fly` profile is added in Phase 2 (`deployment.md`).
 - The typed skeleton is one record, `dev.invoiceintel.app.config.InvoiceIntelProperties`
   (`security`, `storage`, `text`, `pii`, `validate` so far), validated at start-up. A group moves into its own module
@@ -1613,6 +1630,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-32 | `TaxType` gains `SERVICE_TAX` (owner decision 2026-12-23, D5): pre-GST service invoices print service tax, which is neither VAT nor CST. Swachh Bharat and Krishi Kalyan cess stay `CESS`. The value is additive, so label format v1 and stored extractions stay valid and the format version doesn't change. VAL-6 treats it as a pre-GST type, like VAT and CST. |
 | ADR-33 | The eval tokenizes the printed invoice and order numbers of hand labels itself, with `TOKEN_KEYSET` from its environment, through `pipeline.DocumentNumberTokens` (owner decision 2026-12-23) | The app's eval batch reading the labels and writing their tokens into the result files; `eval` depending on `pii` directly | Keeps ADR-22 and ADR-24 as they are (labels hold printed values, the batch never reads them) and needs no new dependency rule (§4.1 allows `eval` → `pipeline`). A corrected label can be scored again without another paid batch run. Cost: `eval` has the pipeline's libraries on its classpath, and the owner must keep the batch's keyset to score its results. |
 | ADR-34 | PII recall and precision are computed in `app`, as a step of their own after the eval batch, which writes counts for the eval to report; the metric moves from `eval` to `pipeline.piiscore`; label text not found on its page counts as missed (owner decisions 2026-12-23) | `eval` reads `text_layer` and `pii_span` over JDBC; scoring inside the batch; reporting unlocated text outside recall | The metric needs the raw page text, which must not leave `app`, and `eval` has no database access (ADR-24, ADR-26). `pipeline` is the only module that may read both `text` and `pii`. A separate step keeps the batch away from labels and lets a corrected label be scored again without another paid batch. Counting unlocated text as missed keeps the recall bias (specs §6.3). Cost: one more owner command. |
+| ADR-35 | Leak-check failures are explained by a separate, free `app` step that looks for the document's vault values in the redacted text the model was sent; the leak check itself is unchanged (owner decision 2026-12-23, M5.6) | Store or log the failed answer; add the matched field to the failure; loosen the check for city names or seller data at once | The first M5.6 run failed 6 of 20 documents with `PII_LEAK` and nothing said whether values had leaked. The answer may hold PII, so it stays discarded (PII-6, PII-8). The redacted text is already stored, so the step costs no model call and also covers documents that passed. Limit: a value the model wrote without seeing it is only reported as unexplained |
 
 ---
 
