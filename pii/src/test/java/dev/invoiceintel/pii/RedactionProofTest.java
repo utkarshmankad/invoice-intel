@@ -96,7 +96,8 @@ class RedactionProofTest {
     TextRedactor.Result text =
         textRedactor.redact(
             layer,
-            new CopyFinder().addCopies(layer, new SpanMerger().merge(layer, spans), ctx),
+            new CopyFinder()
+                .addCopies(layer, new SpanMerger().merge(layer, spans, ctx.sellerRanges()), ctx),
             ctx,
             RedactionMode.PSEUDONYMIZE);
     RedactedContent content = new ImageRedactor().redact(text, layer, images);

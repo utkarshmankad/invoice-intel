@@ -116,7 +116,7 @@ public final class PiiStageHandler implements StageHandler {
     Map<Integer, byte[]> images = pageImages(documentId, layer);
     try {
       DocumentContext ctx = DocumentContext.of(documentId, layer);
-      List<PiiSpan> found = merger.merge(layer, detectors.detect(layer, ctx));
+      List<PiiSpan> found = merger.merge(layer, detectors.detect(layer, ctx), ctx.sellerRanges());
       List<PiiSpan> spans = copyFinder.addCopies(layer, found, ctx);
       TextRedactor.Result redaction = textRedactor.redact(layer, spans, ctx, mode);
       RedactedContent content = imageRedactor.redact(redaction, layer, images);

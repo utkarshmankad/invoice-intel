@@ -24,6 +24,20 @@ public final class Labels {
   /** Anchors of the seller block, whose values are not PII (specs.md §6.1). */
   public static final List<String> SELLER_ANCHORS = List.of("Sold By", "Seller", "Supplier");
 
+  /** Anchors of the address the seller ships from. */
+  public static final List<String> SHIP_FROM_ANCHORS = List.of("Ship From", "Ships From");
+
+  /** Start of the centred company footer with the seller's office address and contact lines. */
+  public static final List<String> COMPANY_FOOTER_ANCHORS =
+      List.of("Regd Office", "Registered Office");
+
+  /** Footer lines that may follow the office address after a gap. */
+  public static final List<String> COMPANY_CONTACT_LABELS =
+      List.of("Telephone", "Phone", "Contact", "Fax", "Email", "Website");
+
+  public static final List<String> SIGNATURE_LABELS =
+      List.of("Authorized Signatory", "Authorised Signatory");
+
   /** Labels of seller identifiers that may sit below the seller address after a gap. */
   public static final List<String> SELLER_ID_LABELS =
       List.of("PAN", "GST", "GSTIN", "VAT", "TIN", "CIN", "FSSAI");

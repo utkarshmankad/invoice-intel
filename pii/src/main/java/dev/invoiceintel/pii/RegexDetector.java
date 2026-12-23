@@ -112,7 +112,7 @@ public final class RegexDetector implements PiiDetector {
               "regex:original-invoice",
               PiiType.INVOICE_NUMBER,
               Pattern.compile(
-                  "(?i:\\boriginal\\s+invoice\\b)[\\s\\S]{0,200}?(?<![\\w-])\\d{3}-\\d{7}-\\d{7}\\s+"
+                  "(?i:\\boriginal\\s+invoice\\b)[\\s\\S]{0,200}?(?<![\\w-])\\d{3}-\\d{7}-\\d{7}(?:\\s*/\\s*|\\s+)"
                       + "(?=[0-9/-]{0,40}[A-Za-z])"
                       + DOC_NUMBER)));
 

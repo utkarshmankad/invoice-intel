@@ -79,6 +79,8 @@ class RegexDetectorTest {
           Credit Note Number: CN-27-7654321                  | INVOICE_NUMBER | CN-27-7654321
           Original Invoice Number: INV-27-0000042            | INVOICE_NUMBER | INV-27-0000042
           Original Order Original Invoice 12 Price 123-4567890-1234567 DEL4-9876 599.00 | INVOICE_NUMBER | DEL4-9876
+          Original Order / Original Invoice Price 123-4567890-1234567 / DEL4-9876 ₹599.00 | INVOICE_NUMBER | DEL4-9876
+          Original Order/Original Invoice Price 123-4567890-1234567/DEL4-9876 ₹599.00 | INVOICE_NUMBER | DEL4-9876
           Bill No 98765X                                     | INVOICE_NUMBER | 98765X
           """)
   void detect_piiValue_isFoundWithType(String text, PiiType type, String value) {
