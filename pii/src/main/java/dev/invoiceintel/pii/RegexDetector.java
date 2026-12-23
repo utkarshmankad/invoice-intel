@@ -105,6 +105,15 @@ public final class RegexDetector implements PiiDetector {
               Pattern.compile(
                   "(?i:\\b(?:invoice|credit\\s*note|debit\\s*note|bill)\\s*(?:number|no\\b|num\\b|#))"
                       + LABEL_END
+                      + DOC_NUMBER)),
+          // Credit notes: a small table headed "Original Order | Original Invoice" with both
+          // numbers in the row below. A letter is needed, so the amount next to it isn't taken.
+          new Rule(
+              "regex:original-invoice",
+              PiiType.INVOICE_NUMBER,
+              Pattern.compile(
+                  "(?i:\\boriginal\\s+invoice\\b)[\\s\\S]{0,200}?(?<![\\w-])\\d{3}-\\d{7}-\\d{7}\\s+"
+                      + "(?=[0-9/-]{0,40}[A-Za-z])"
                       + DOC_NUMBER)));
 
   @Override

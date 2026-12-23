@@ -405,7 +405,9 @@ may overlap or repeat until `SpanMerger` (M2.4). Rules worth knowing:
   Aadhaar need checksums, M2.2).
 - Order numbers: the marketplace `NNN-NNNNNNN-NNNNNNN` form, or any code with a digit after an
   "Order Number/No/ID/#" label. Invoice numbers: a code with a digit after an "Invoice",
-  "Credit Note", "Debit Note" or "Bill" number label.
+  "Credit Note", "Debit Note" or "Bill" number label, or (credit notes) a code with a letter and a
+  digit right after the marketplace order number under an "Original Invoice" heading
+  (`regex:original-invoice`).
 - Seller values (seller PAN, seller PIN, a pre-GST seller TIN that looks like a landline) are
   found too; seller-block tagging (M2.3) removes them. Patterns avoid nested quantifiers (ReDoS).
 

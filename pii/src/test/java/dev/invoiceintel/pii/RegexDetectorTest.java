@@ -78,6 +78,7 @@ class RegexDetectorTest {
           Invoice # KA-12345                                 | INVOICE_NUMBER | KA-12345
           Credit Note Number: CN-27-7654321                  | INVOICE_NUMBER | CN-27-7654321
           Original Invoice Number: INV-27-0000042            | INVOICE_NUMBER | INV-27-0000042
+          Original Order Original Invoice 12 Price 123-4567890-1234567 DEL4-9876 599.00 | INVOICE_NUMBER | DEL4-9876
           Bill No 98765X                                     | INVOICE_NUMBER | 98765X
           """)
   void detect_piiValue_isFoundWithType(String text, PiiType type, String value) {
@@ -94,6 +95,7 @@ class RegexDetectorTest {
         "Total 1,23,456.00",
         "Invoice Date: 2021-03-12 Order Date: 2021-03-10",
         "Invoice Details Order Details",
+        "Original Invoice Price 5999.00 2021-03-12",
         "Order Number: pending",
         "Bill of Supply",
         "USB-C Charging Cable 1m",
