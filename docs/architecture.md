@@ -1355,7 +1355,9 @@ unique line numbers, no repeated spans and the file name.
 
 - **`fields`** is the extraction schema (§6.5) as plain values, with no confidence, source or
   evidence. Every key is present. `null` means the document doesn't show the value; the eval
-  scores a null label against a non-null extraction as a mismatch. Only `documentClass`,
+  scores a null label against a non-null extraction as a mismatch. `subtotal` is the exception:
+  it is the sum of the lines' `netAmount`s (spec §5.1) even when no subtotal is printed, and null
+  only when a line shows no net amount. Only `documentClass`,
   `currency`, `grandTotal` and a non-empty `lineItems` (each with `lineNo`, `chargeType`,
   `description`, `lineTotal`) are required to be non-null. `taxLines` is empty when a line
   shows no tax.

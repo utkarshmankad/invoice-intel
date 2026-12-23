@@ -1,0 +1,900 @@
+{
+  "documents" : [ {
+    "sha256" : "0d05d9779d33e48aea82dea08fde8dcce7b2daceef1b9b3d2d3e71426d7f550e",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 6,
+        "found" : 6,
+        "foundSameType" : 6,
+        "unlocated" : 0,
+        "detected" : 6,
+        "correct" : 6
+      },
+      "ADDRESS" : {
+        "expected" : 16,
+        "found" : 16,
+        "foundSameType" : 16,
+        "unlocated" : 0,
+        "detected" : 10,
+        "correct" : 10
+      },
+      "PIN_CODE" : {
+        "expected" : 4,
+        "found" : 4,
+        "foundSameType" : 4,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "PHONE" : {
+        "expected" : 0,
+        "found" : 0,
+        "foundSameType" : 0,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 0
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      }
+    }
+  }, {
+    "sha256" : "0ea0734b0c8f3e51b9adddcbdfdf5bc252fc8fe2ec2db65cf75af63e0f675887",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 3,
+        "correct" : 3
+      },
+      "ADDRESS" : {
+        "expected" : 5,
+        "found" : 5,
+        "foundSameType" : 5,
+        "unlocated" : 0,
+        "detected" : 5,
+        "correct" : 4
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "267bab59ddcb7eec9980b38c63fbc696300e5c93f2769ae8c551b70eae195028",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 3,
+        "correct" : 3
+      },
+      "ADDRESS" : {
+        "expected" : 8,
+        "found" : 8,
+        "foundSameType" : 8,
+        "unlocated" : 0,
+        "detected" : 6,
+        "correct" : 6
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      }
+    }
+  }, {
+    "sha256" : "2d3a7aaa97857c3466889714118df8285b6aebeb30cdb382b9c24e5c6d9540b0",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 6,
+        "found" : 6,
+        "foundSameType" : 6,
+        "unlocated" : 0,
+        "detected" : 6,
+        "correct" : 6
+      },
+      "ADDRESS" : {
+        "expected" : 10,
+        "found" : 10,
+        "foundSameType" : 10,
+        "unlocated" : 0,
+        "detected" : 13,
+        "correct" : 8
+      },
+      "PIN_CODE" : {
+        "expected" : 4,
+        "found" : 4,
+        "foundSameType" : 4,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 4,
+        "found" : 4,
+        "foundSameType" : 4,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      }
+    }
+  }, {
+    "sha256" : "2f2b64041c81ab6b4cb82bae32cd1db07546e93c349264e56906e1277aa213fb",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "ADDRESS" : {
+        "expected" : 4,
+        "found" : 4,
+        "foundSameType" : 4,
+        "unlocated" : 0,
+        "detected" : 5,
+        "correct" : 4
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "644fc9263a2fc99ca5d4fb40c8453fbd8cf5fcae1af9bd804d28ce029e2166ae",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 3,
+        "correct" : 3
+      },
+      "ADDRESS" : {
+        "expected" : 7,
+        "found" : 7,
+        "foundSameType" : 7,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "6622da9fb14a12f35b122696a5ca2a5b72b72aed6f870596d2ac98714147addf",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 3,
+        "correct" : 2
+      },
+      "ADDRESS" : {
+        "expected" : 4,
+        "found" : 4,
+        "foundSameType" : 4,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 3
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "76575fc60645c38d94e372d8fc740e21bf61a776bc0e9019ab345934b3d1d3c4",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ADDRESS" : {
+        "expected" : 4,
+        "found" : 4,
+        "foundSameType" : 4,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 3
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "8ee4665b8be1da77a7c45dff93432ce653228a1caedc55af5df4462c0658dbf2",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "ADDRESS" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 3,
+        "correct" : 3
+      },
+      "PIN_CODE" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "990e2fdec8d40b3b3749b9c64b6ee8ccd681bfa48b1dc7a719f7f1ba74530f88",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ADDRESS" : {
+        "expected" : 8,
+        "found" : 8,
+        "foundSameType" : 8,
+        "unlocated" : 0,
+        "detected" : 5,
+        "correct" : 5
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "99ca54d4ea4f2703b704e71c3be8fc37278986680ae67e8338e8a1577ccee240",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 5,
+        "correct" : 5
+      },
+      "ADDRESS" : {
+        "expected" : 6,
+        "found" : 6,
+        "foundSameType" : 6,
+        "unlocated" : 0,
+        "detected" : 6,
+        "correct" : 6
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      }
+    }
+  }, {
+    "sha256" : "c13f7ef544e02306aa0a1115a53f93eb608f28c420b43781784a61430ef3353e",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 1
+      },
+      "ADDRESS" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 1
+      },
+      "PIN_CODE" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 1
+      },
+      "PAN" : {
+        "expected" : 0,
+        "found" : 0,
+        "foundSameType" : 0,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 0
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "c195d120f96fefca2a4a0ba30c67a23607ecaff360b16db326c525f3dfcf0eaa",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "ADDRESS" : {
+        "expected" : 6,
+        "found" : 6,
+        "foundSameType" : 6,
+        "unlocated" : 0,
+        "detected" : 5,
+        "correct" : 5
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "cb8e8702095db8b168b76a47225d83bf628113bb60dbd32fc84f23c6d46448b4",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ADDRESS" : {
+        "expected" : 6,
+        "found" : 6,
+        "foundSameType" : 6,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      }
+    }
+  }, {
+    "sha256" : "d2b68c3fb03a2f2edc8d83e68cb9a55f630076ce43740e2a6fa193f2a80a9720",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 6,
+        "found" : 6,
+        "foundSameType" : 6,
+        "unlocated" : 0,
+        "detected" : 6,
+        "correct" : 6
+      },
+      "ADDRESS" : {
+        "expected" : 10,
+        "found" : 10,
+        "foundSameType" : 10,
+        "unlocated" : 0,
+        "detected" : 10,
+        "correct" : 9
+      },
+      "PIN_CODE" : {
+        "expected" : 4,
+        "found" : 4,
+        "foundSameType" : 4,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      }
+    }
+  }, {
+    "sha256" : "ea182e0a119d2c727f4a6fb4adfa064de2c22a974dac7e07ebb22fedec27ce89",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ADDRESS" : {
+        "expected" : 4,
+        "found" : 4,
+        "foundSameType" : 4,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "PIN_CODE" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "ec4633c4a00967b6663cba8bdded14a8adff70b82631ac6e0f1f42f2165d68b5",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 3,
+        "correct" : 3
+      },
+      "ADDRESS" : {
+        "expected" : 7,
+        "found" : 7,
+        "foundSameType" : 7,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "ee79e057aa6861d81e1a98557e19a103400d9dfec0ae66834db592d74e0cfec0",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 6,
+        "found" : 6,
+        "foundSameType" : 6,
+        "unlocated" : 0,
+        "detected" : 10,
+        "correct" : 10
+      },
+      "ADDRESS" : {
+        "expected" : 10,
+        "found" : 10,
+        "foundSameType" : 10,
+        "unlocated" : 0,
+        "detected" : 15,
+        "correct" : 11
+      },
+      "PIN_CODE" : {
+        "expected" : 4,
+        "found" : 4,
+        "foundSameType" : 4,
+        "unlocated" : 0,
+        "detected" : 4,
+        "correct" : 4
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      }
+    }
+  }, {
+    "sha256" : "f293243b5d1bb0ebd48241a91ffa4f1b731d27e61c46c3281fdbb845023793f6",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 6,
+        "correct" : 6
+      },
+      "ADDRESS" : {
+        "expected" : 6,
+        "found" : 6,
+        "foundSameType" : 6,
+        "unlocated" : 0,
+        "detected" : 8,
+        "correct" : 8
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      }
+    }
+  }, {
+    "sha256" : "f92faf1c8409be1866a77bf22fbb3d03f1c91f07a047d372ab8f79e122755497",
+    "byType" : {
+      "PERSON" : {
+        "expected" : 3,
+        "found" : 3,
+        "foundSameType" : 3,
+        "unlocated" : 0,
+        "detected" : 3,
+        "correct" : 3
+      },
+      "ADDRESS" : {
+        "expected" : 6,
+        "found" : 6,
+        "foundSameType" : 6,
+        "unlocated" : 0,
+        "detected" : 7,
+        "correct" : 5
+      },
+      "PIN_CODE" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      },
+      "ORDER_NUMBER" : {
+        "expected" : 1,
+        "found" : 1,
+        "foundSameType" : 1,
+        "unlocated" : 0,
+        "detected" : 1,
+        "correct" : 1
+      },
+      "INVOICE_NUMBER" : {
+        "expected" : 2,
+        "found" : 2,
+        "foundSameType" : 2,
+        "unlocated" : 0,
+        "detected" : 2,
+        "correct" : 2
+      }
+    }
+  } ],
+  "unscored" : [ ]
+}
