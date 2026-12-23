@@ -12,10 +12,10 @@ import java.util.stream.Collectors;
 
 /**
  * VAL-6: an invoice dated before {@link #GST_START} must not carry GST fields; one dated on or
- * after it must not carry VAT/CST.
+ * after it must not carry VAT, CST or service tax.
  *
  * <ul>
- *   <li>Pre-GST with a CGST/SGST/IGST/UTGST line, or GST era with a VAT/CST line: FAIL.
+ *   <li>Pre-GST with a CGST/SGST/IGST/UTGST line, or GST era with a VAT/CST/SERVICE_TAX line: FAIL.
  *   <li>Pre-GST with a {@code sellerGstin} but no GST tax line: WARN. GSTINs didn't exist on
  *       invoices then, so it points at a misread date or field, but the taxes themselves are
  *       consistent with the era.
@@ -36,7 +36,8 @@ public final class TaxRegimeDateRule implements ValidationRule {
 
   private static final Set<TaxType> GST_TYPES =
       EnumSet.of(TaxType.CGST, TaxType.SGST, TaxType.IGST, TaxType.UTGST);
-  private static final Set<TaxType> PRE_GST_TYPES = EnumSet.of(TaxType.VAT, TaxType.CST);
+  private static final Set<TaxType> PRE_GST_TYPES =
+      EnumSet.of(TaxType.VAT, TaxType.CST, TaxType.SERVICE_TAX);
 
   @Override
   public String id() {
