@@ -1,8 +1,11 @@
 package dev.invoiceintel.pii;
 
 import dev.invoiceintel.common.DocumentId;
+import dev.invoiceintel.pii.internal.PiiSpanRepository;
 import dev.invoiceintel.pii.internal.PiiVaultRepository;
+import dev.invoiceintel.text.TextLayerStore;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -22,6 +25,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * ("RaviKumar"), and a value with at least {@value #MIN_DIGITS} digits also matches inside a run of
  * digits that only spaces or punctuation separate ("+91 98765-43210" for "9876543210").
  *
+ * <p>Seller data is not PII (specs.md §6.1), and a buyer can share a city or a word of their
+ * address with the seller. A {@code PERSON} or {@code ADDRESS} value is therefore no leak if the
+ * seller data the model was sent shows the same words (ADR-36, owner decision 2026-12-23). All
+ * other types always count.
+ *
  * <p>Decrypted values stay in local variables of {@link #check}; neither they nor the response are
  * logged, returned or put in an exception (PII-8).
  */
@@ -32,6 +40,16 @@ public final class LeakChecker {
 
   // Shorter digit strings (amounts, quantities, HSN codes) would match by chance.
   static final int MIN_DIGITS = 6;
+
+  /** Types a seller can share with the buyer: names and places. */
+  private static final Set<PiiType> SHAREABLE =
+      Collections.unmodifiableSet(EnumSet.of(PiiType.PERSON, PiiType.ADDRESS));
+
+  /** The words of the redacted text that a PII run left readable. */
+  @FunctionalInterface
+  interface VisibleText {
+    List<VisibleWord> of(DocumentId documentId, int piiRunNo);
+  }
 
   /** Told about every leak, e.g. to increment the {@code invoice.pii.leak} metric (§12). */
   @FunctionalInterface
@@ -44,6 +62,7 @@ public final class LeakChecker {
 
   private final PiiVault vault;
   private final Function<DocumentId, List<VaultEntry>> entries;
+  private final VisibleText visibleText;
   private final Listener listener;
 
   /** Reads the document's entries from {@code pii_vault} (only pii may, architecture.md §4.1). */
@@ -51,30 +70,39 @@ public final class LeakChecker {
     this(
         vault,
         vaultEntries(new PiiVaultRepository(Objects.requireNonNull(jdbc, "jdbc"))),
+        visibleText(jdbc),
         listener);
   }
 
   // JdbcClient is a functional interface too, so tests use the factory below, not an overload.
   private LeakChecker(
-      PiiVault vault, Function<DocumentId, List<VaultEntry>> entries, Listener listener) {
+      PiiVault vault,
+      Function<DocumentId, List<VaultEntry>> entries,
+      VisibleText visibleText,
+      Listener listener) {
     this.vault = Objects.requireNonNull(vault, "vault");
     this.entries = Objects.requireNonNull(entries, "entries");
+    this.visibleText = Objects.requireNonNull(visibleText, "visibleText");
     this.listener = Objects.requireNonNull(listener, "listener");
   }
 
-  /** A checker over entries from {@code entries} instead of the database, for tests. */
+  /** A checker over the given entries and text instead of the database, for tests. */
   static LeakChecker withEntries(
-      PiiVault vault, Function<DocumentId, List<VaultEntry>> entries, Listener listener) {
-    return new LeakChecker(vault, entries, listener);
+      PiiVault vault,
+      Function<DocumentId, List<VaultEntry>> entries,
+      VisibleText visibleText,
+      Listener listener) {
+    return new LeakChecker(vault, entries, visibleText, listener);
   }
 
   /**
    * Checks one model response of a document against the document's vault values.
    *
+   * @param piiRunNo the PII run whose redacted content the model was sent
    * @param response the model's raw response text
    * @throws IllegalStateException if a vault entry can't be decrypted (fail closed: no result)
    */
-  public LeakCheckResult check(DocumentId documentId, String response) {
+  public LeakCheckResult check(DocumentId documentId, int piiRunNo, String response) {
     Objects.requireNonNull(documentId, "documentId");
     Objects.requireNonNull(response, "response");
     List<VaultEntry> known = entries.apply(documentId);
@@ -83,10 +111,24 @@ public final class LeakChecker {
     }
     Haystack haystack = Haystack.of(response);
     Set<PiiType> found = EnumSet.noneOf(PiiType.class);
+    List<VisibleWord> visible = null;
     for (VaultEntry entry : known) {
-      if (!found.contains(entry.type()) && haystack.contains(vault.open(entry))) {
-        found.add(entry.type());
+      if (found.contains(entry.type())) {
+        continue;
       }
+      String value = vault.open(entry);
+      if (!haystack.contains(value)) {
+        continue;
+      }
+      if (SHAREABLE.contains(entry.type())) {
+        if (visible == null) {
+          visible = visibleText.of(documentId, piiRunNo);
+        }
+        if (VisibleWord.inSellerData(visible, value)) {
+          continue;
+        }
+      }
+      found.add(entry.type());
     }
     if (found.isEmpty()) {
       return LeakCheckResult.clean();
@@ -94,6 +136,22 @@ public final class LeakChecker {
     LeakCheckResult result = new LeakCheckResult(found);
     listener.leakDetected(documentId, result.leakedTypes());
     return result;
+  }
+
+  private static VisibleText visibleText(JdbcClient jdbc) {
+    var layers = new TextLayerStore(jdbc);
+    var spans = new PiiSpanRepository(jdbc);
+    // Without a text layer nothing is exempt.
+    return (documentId, piiRunNo) ->
+        layers
+            .latest(documentId)
+            .map(
+                layer ->
+                    VisibleWord.of(
+                        layer,
+                        spans.findByRun(documentId, piiRunNo),
+                        DocumentContext.of(documentId, layer)))
+            .orElse(List.of());
   }
 
   private static Function<DocumentId, List<VaultEntry>> vaultEntries(
@@ -181,7 +239,7 @@ public final class LeakChecker {
       return "Haystack";
     }
 
-    private static String digitsOf(String text) {
+    static String digitsOf(String text) {
       var out = new StringBuilder();
       text.codePoints().filter(Character::isDigit).forEach(out::appendCodePoint);
       return out.toString();

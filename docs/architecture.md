@@ -358,6 +358,14 @@ words of one type form one span, so spans never run across another column's text
 `SpanMerger` unions overlapping spans, keeps the most specific type, and expands spans to
 whole words. Bias is toward recall (spec §6.3).
 
+`CopyFinder` (ADR-36) then hides every copy of a found value. A detector may find the buyer's name
+in the address block and miss it in a greeting, so each value outside seller data is searched on
+all pages with the leak check's matching, and every uncovered copy becomes a span of the same type
+with detector `copy`. Copies are searched for too, until nothing new turns up. Left readable:
+copies wholly inside seller data (spec §6.1), values that are a state name (kept, §6.1), and
+values of one character or of fewer than 6 digits, because hiding every "2" would destroy
+quantities and amounts.
+
 Implementation (M2.4): `SpanMerger.merge(layer, spans)` returns, per page in page order,
 sorted non-overlapping spans on whole words; a span on a page not in the layer or ending beyond
 the page text is an `IllegalArgumentException` (page number only in the message). It works on
@@ -512,7 +520,7 @@ PII stage (M2.10b, below).
 
 Implementation (M2.10b, ADR-17): `pipeline`'s `PiiStageHandler` runs the stage in the stage
 transaction: latest text layer (`TEXT_LAYER_MISSING` without one) → `DocumentContext.of` →
-`PiiDetectors.detect` → `SpanMerger` → `TextRedactor` (mode from `invoice-intel.pii.mode`) →
+`PiiDetectors.detect` → `SpanMerger` → `CopyFinder` → `TextRedactor` (mode from `invoice-intel.pii.mode`) →
 `ImageRedactor` → `RedactedPdf` (page size from `invoice-intel.text.dpi`) → `pii`'s
 `RedactionStore.save`. Page images: PDF-text pages are masked on their stored `PAGE_IMAGE`; OCR
 pages (scans and photos) on `ImagePreprocessor.preprocess` re-run on the stored `PAGE_IMAGE`, which
@@ -553,7 +561,7 @@ After extraction, `LeakChecker` decrypts the vault values for that document in m
 searches the LLM's raw response (normalized: case, whitespace, digits-only variants). Any hit
 → document `FAILED` with `reason_code = PII_LEAK`, response discarded, alert metric incremented.
 
-Implementation (M3.7): `pii`'s `LeakChecker.check(documentId, response)` loads the document's
+Implementation (M3.7): `pii`'s `LeakChecker.check(documentId, piiRunNo, response)` loads the document's
 vault entries (`pii_vault` rows whose token is in any `pii_span` row of the document, over all
 its PII runs, so re-runs widen rather than narrow the check), opens them with `PiiVault` and
 returns `LeakCheckResult` (the leaked `PiiType`s only). Response and values are compared in a
@@ -571,6 +579,11 @@ response, the repair retry and invalid answers included, and throws `StageFailed
 the document becomes `FAILED` in `EXTRACT` with `failure_code = PII_LEAK` and nothing of the
 response is stored. Values without a vault entry (PIN codes, redact mode) are not yet checked
 (plan.md Follow-ups).
+
+Seller data is not PII (spec §6.1), but a buyer can share a city with the seller. A `PERSON` or
+`ADDRESS` value is therefore not a leak when the same words are readable, word for word, in the
+seller data of the redacted text the model was sent (PII run `piiRunNo`). Every other type always
+counts, as does a value readable only outside seller data (ADR-36, owner decision 2026-12-23).
 
 ### 6.4 The PII gate (type-level enforcement of PII-1)
 
@@ -1631,6 +1644,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-33 | The eval tokenizes the printed invoice and order numbers of hand labels itself, with `TOKEN_KEYSET` from its environment, through `pipeline.DocumentNumberTokens` (owner decision 2026-12-23) | The app's eval batch reading the labels and writing their tokens into the result files; `eval` depending on `pii` directly | Keeps ADR-22 and ADR-24 as they are (labels hold printed values, the batch never reads them) and needs no new dependency rule (§4.1 allows `eval` → `pipeline`). A corrected label can be scored again without another paid batch run. Cost: `eval` has the pipeline's libraries on its classpath, and the owner must keep the batch's keyset to score its results. |
 | ADR-34 | PII recall and precision are computed in `app`, as a step of their own after the eval batch, which writes counts for the eval to report; the metric moves from `eval` to `pipeline.piiscore`; label text not found on its page counts as missed (owner decisions 2026-12-23) | `eval` reads `text_layer` and `pii_span` over JDBC; scoring inside the batch; reporting unlocated text outside recall | The metric needs the raw page text, which must not leave `app`, and `eval` has no database access (ADR-24, ADR-26). `pipeline` is the only module that may read both `text` and `pii`. A separate step keeps the batch away from labels and lets a corrected label be scored again without another paid batch. Counting unlocated text as missed keeps the recall bias (specs §6.3). Cost: one more owner command. |
 | ADR-35 | Leak-check failures are explained by a separate, free `app` step that looks for the document's vault values in the redacted text the model was sent; the leak check itself is unchanged (owner decision 2026-12-23, M5.6) | Store or log the failed answer; add the matched field to the failure; loosen the check for city names or seller data at once | The first M5.6 run failed 6 of 20 documents with `PII_LEAK` and nothing said whether values had leaked. The answer may hold PII, so it stays discarded (PII-6, PII-8). The redacted text is already stored, so the step costs no model call and also covers documents that passed. Limit: a value the model wrote without seeing it is only reported as unexplained |
+| ADR-36 | Every copy of a detected value is hidden outside seller data (`CopyFinder`), and the leak check ignores a `PERSON` or `ADDRESS` value that is readable in the seller data the model was sent (owner decision 2026-12-23, M5.6) | Better detectors only; hide copies in seller data too; exempt every type; exempt ordinary words by a list | The leak diagnosis of the first M5.6 run found values hidden in one place and readable in another, in passed documents too, which breaks PII-1. All 6 `PII_LEAK` failures involved NER names or places, most also in seller data, which is not PII (§6.1) and which the extraction needs. Limits: short numbers and state names are not spread, so they stay readable; common words an over-eager detector found are now hidden everywhere (PII precision shows the cost); a buyer value equal to seller data no longer fails the document |
 
 ---
 

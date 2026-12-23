@@ -6,7 +6,6 @@ import dev.invoiceintel.pii.internal.PiiSpanRepository;
 import dev.invoiceintel.pii.internal.PiiVaultRepository;
 import dev.invoiceintel.text.TextLayer;
 import dev.invoiceintel.text.TextLayerStore;
-import dev.invoiceintel.text.TextPage;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
@@ -32,9 +31,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * and counts (PII-8). It changes nothing and calls no model.
  */
 public final class LeakDiagnoser {
-
-  /** A letter no invoice uses: stands for a replaced word, so its neighbours don't join. */
-  private static final String REPLACED = "\u2D63";
 
   private static final LeakChecker.Haystack ANSWER_FORMAT = LeakChecker.Haystack.of(answerFormat());
 
@@ -76,9 +72,10 @@ public final class LeakDiagnoser {
       List<PiiSpanRepository.Row> rows,
       List<VaultEntry> known,
       DocumentId documentId) {
-    List<Visible> text = visibleWords(layer, rows, DocumentContext.of(documentId, layer));
+    List<VisibleWord> text = VisibleWord.of(layer, rows, DocumentContext.of(documentId, layer));
     LeakChecker.Haystack sent =
-        LeakChecker.Haystack.of(text.stream().map(Visible::word).collect(Collectors.joining(" ")));
+        LeakChecker.Haystack.of(
+            text.stream().map(VisibleWord::word).collect(Collectors.joining(" ")));
     var findings = new ArrayList<LeakFinding>();
     for (VaultEntry entry : known) {
       String value = vault.open(entry);
@@ -90,11 +87,11 @@ public final class LeakDiagnoser {
       int seller = 0;
       int elsewhere = 0;
       for (int i = 0; i + needle.length <= text.size(); i++) {
-        List<Visible> window = text.subList(i, i + needle.length);
-        if (!matches(window, needle)) {
+        List<VisibleWord> window = text.subList(i, i + needle.length);
+        if (!VisibleWord.matches(window, needle)) {
           continue;
         }
-        if (window.stream().allMatch(Visible::seller)) {
+        if (window.stream().allMatch(VisibleWord::seller)) {
           seller++;
         } else {
           elsewhere++;
@@ -111,55 +108,6 @@ public final class LeakDiagnoser {
               format));
     }
     return List.copyOf(findings);
-  }
-
-  /** One canonical word of the redacted text. Never printed: it may hold PII (PII-8). */
-  private record Visible(String word, boolean seller) {
-    @Override
-    public String toString() {
-      return "Visible";
-    }
-  }
-
-  private static List<Visible> visibleWords(
-      TextLayer layer, List<PiiSpanRepository.Row> rows, DocumentContext ctx) {
-    var out = new ArrayList<Visible>();
-    for (TextPage page : layer.pages()) {
-      PageText text = PageText.of(page);
-      for (int i = 0; i < page.words().size(); i++) {
-        int start = text.wordStart(i);
-        int end = text.wordEnd(i);
-        // As TextRedactor: a span touching part of a word replaces the whole word.
-        boolean replaced =
-            rows.stream()
-                .anyMatch(r -> r.pageNo() == page.pageNo() && start < r.end() && end > r.start());
-        if (replaced) {
-          out.add(new Visible(REPLACED, false));
-          continue;
-        }
-        String canonical = LeakChecker.canonical(page.words().get(i).text());
-        if (canonical.isEmpty()) {
-          continue;
-        }
-        boolean seller =
-            ctx.sellerRanges().stream()
-                .anyMatch(r -> r.pageNo() == page.pageNo() && start >= r.start() && end <= r.end());
-        for (String word : canonical.split(" ")) {
-          out.add(new Visible(word, seller));
-        }
-      }
-      out.add(new Visible(REPLACED, false));
-    }
-    return out;
-  }
-
-  private static boolean matches(List<Visible> window, String[] needle) {
-    for (int i = 0; i < needle.length; i++) {
-      if (!window.get(i).word().equals(needle[i])) {
-        return false;
-      }
-    }
-    return true;
   }
 
   private static String detectors(List<PiiSpanRepository.Row> rows, String token) {
@@ -193,7 +141,7 @@ public final class LeakDiagnoser {
     Arrays.stream(PiiType.values()).map(Enum::name).forEach(words::add);
     collect(InvoiceExtraction.class, words, new HashSet<>());
     // The separator keeps one entry's words from joining the next one's.
-    return String.join(" " + REPLACED + " ", words);
+    return String.join(" " + VisibleWord.REPLACED + " ", words);
   }
 
   private static void collect(Type type, Collection<String> words, Set<Type> seen) {

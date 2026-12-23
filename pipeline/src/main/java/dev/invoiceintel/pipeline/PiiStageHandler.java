@@ -2,6 +2,7 @@ package dev.invoiceintel.pipeline;
 
 import dev.invoiceintel.common.DocumentId;
 import dev.invoiceintel.common.metrics.InvoiceMetrics;
+import dev.invoiceintel.pii.CopyFinder;
 import dev.invoiceintel.pii.DocumentContext;
 import dev.invoiceintel.pii.ImageRedactor;
 import dev.invoiceintel.pii.PiiDetectors;
@@ -35,10 +36,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * The PII stage, TEXT_READY → PII_CLEAN (PII-1..5, architecture.md §5.2, §6.3): detects and merges
- * spans on the latest text layer, redacts the text, masks the page images, rebuilds the PDF from
- * them and stores everything through {@link RedactionStore}. Every output is written in the stage
- * transaction, so a failed run leaves no spans, vault entries or redacted rows, and a document
- * without a successful PII run never gets a {@code RedactedContent} (§6.4).
+ * spans on the latest text layer, adds every copy of the found values, redacts the text, masks the
+ * page images, rebuilds the PDF from them and stores everything through {@link RedactionStore}.
+ * Every output is written in the stage transaction, so a failed run leaves no spans, vault entries
+ * or redacted rows, and a document without a successful PII run never gets a {@code
+ * RedactedContent} (§6.4).
  *
  * <p>Page images are masked on the image the word boxes were measured on: the stored render for
  * PDF-text pages, and for OCR pages the stored image preprocessed again, which gives the same
@@ -73,6 +75,7 @@ public final class PiiStageHandler implements StageHandler {
   private final TextLayerStore layers;
   private final PiiDetectors detectors;
   private final SpanMerger merger = new SpanMerger();
+  private final CopyFinder copyFinder = new CopyFinder();
   private final TextRedactor textRedactor;
   private final ImageRedactor imageRedactor = new ImageRedactor();
   private final RedactedPdf redactedPdf;
@@ -113,7 +116,8 @@ public final class PiiStageHandler implements StageHandler {
     Map<Integer, byte[]> images = pageImages(documentId, layer);
     try {
       DocumentContext ctx = DocumentContext.of(documentId, layer);
-      List<PiiSpan> spans = merger.merge(layer, detectors.detect(layer, ctx));
+      List<PiiSpan> found = merger.merge(layer, detectors.detect(layer, ctx));
+      List<PiiSpan> spans = copyFinder.addCopies(layer, found, ctx);
       TextRedactor.Result redaction = textRedactor.redact(layer, spans, ctx, mode);
       RedactedContent content = imageRedactor.redact(redaction, layer, images);
       store.save(documentId, runNo, layer, redaction, content, redactedPdf.build(content));
