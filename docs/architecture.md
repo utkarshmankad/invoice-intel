@@ -340,7 +340,7 @@ because marketplaces print the buyer's address right-aligned; a seller block use
 only, because a buyer line taken for seller data would stay readable), up to a fragment starting with a known label or a
 vertical gap above 1.8 heights. Labels match case-insensitively, ignoring spaces and punctuation
 between letters ("BILL ING ADDR ESS"), and must end at a word boundary ("PAN" doesn't match
-"Pankaj"). `SellerBlockTagger` tags "Sold By"/"Seller"/"Supplier"/"Ship From" blocks, bridging a gap before
+"Pankaj"). `SellerBlockTagger` tags "Sold By"/"Seller"/"Supplier"/"Ship From"/"Ships From" blocks, bridging a gap before
 seller ID lines (PAN, GST, GSTIN, VAT, TIN, CIN, FSSAI). It also tags (ADR-39) the centred company footer that starts
 with "Regd Office"/"Registered Office" (lines centred on it, gaps up to 2.4 heights, bridging a
 wider gap before Telephone, Phone, Contact, Fax, Email or Website), and a "For ..." line whose next

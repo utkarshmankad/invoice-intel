@@ -78,11 +78,12 @@ class SellerBlockTaggerTest {
     assertThat(tagged(layer, "Rohan Fixturekar")).isFalse();
   }
 
-  @Test
-  void tag_shipFromBlock_isTagged() {
+  @ParameterizedTest
+  @ValueSource(strings = {"Ship From :", "Ships From :"})
+  void tag_shipFromBlock_isTagged(String anchor) {
     TextLayer layer =
         Layouts.page(
-            Layouts.line(40, 100, "Ship From :"),
+            Layouts.line(40, 100, anchor),
             Layouts.line(40, 112, "Fixture Warehouse, Jaipur 302001"),
             Layouts.lineEndingAt(550, 112, "Rohan Fixturekar"),
             Layouts.line(40, 140, "Rohan Fixturekar, 12 Test Lane"));
