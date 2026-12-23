@@ -250,6 +250,7 @@ public final class SyntheticInvoiceGenerator {
     private static final PDFont BOLD = new PDType1Font(FontName.HELVETICA_BOLD);
     private static final float LEFT = 40;
     private static final float RIGHT_COLUMN = 320;
+    private static final float RIGHT_EDGE = 555;
     private static final float[] TABLE_X = {40, 58, 212, 248, 300, 322, 374, 416, 470, 522};
 
     private final PDPageContentStream content;
@@ -278,14 +279,14 @@ public final class SyntheticInvoiceGenerator {
 
       Buyer buyer = invoice.buyer();
       y = top;
-      lineAt(RIGHT_COLUMN, BOLD, "Billing Address:");
-      lineAt(RIGHT_COLUMN, REGULAR, buyer.name());
-      lineAt(RIGHT_COLUMN, REGULAR, buyer.street());
-      lineAt(RIGHT_COLUMN, REGULAR, buyer.state().city() + ", " + buyer.state().displayName());
-      lineAt(RIGHT_COLUMN, REGULAR, buyer.pinCode());
-      lineAt(RIGHT_COLUMN, REGULAR, "Phone: " + buyer.phone());
-      lineAt(RIGHT_COLUMN, REGULAR, "Email: " + buyer.email());
-      lineAt(RIGHT_COLUMN, REGULAR, "State/UT Code: " + buyer.state().code());
+      lineEndingAt(RIGHT_EDGE, BOLD, "Billing Address:");
+      lineEndingAt(RIGHT_EDGE, REGULAR, buyer.name());
+      lineEndingAt(RIGHT_EDGE, REGULAR, buyer.street());
+      lineEndingAt(RIGHT_EDGE, REGULAR, buyer.state().city() + ", " + buyer.state().displayName());
+      lineEndingAt(RIGHT_EDGE, REGULAR, buyer.pinCode());
+      lineEndingAt(RIGHT_EDGE, REGULAR, "Phone: " + buyer.phone());
+      lineEndingAt(RIGHT_EDGE, REGULAR, "Email: " + buyer.email());
+      lineEndingAt(RIGHT_EDGE, REGULAR, "State/UT Code: " + buyer.state().code());
       y = Math.min(y, sellerBottom) - 16;
 
       line(REGULAR, "Order Number: " + invoice.orderNumber());
@@ -384,6 +385,15 @@ public final class SyntheticInvoiceGenerator {
         throw new UncheckedIOException(e);
       }
       y -= 12;
+    }
+
+    /** Right-aligned, as marketplaces print the buyer's address. */
+    private void lineEndingAt(float right, PDFont font, String value) {
+      try {
+        lineAt(right - font.getStringWidth(value) / 1000 * 9, font, value);
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
     }
 
     private void text(float x, float atY, PDFont font, float size, String value)

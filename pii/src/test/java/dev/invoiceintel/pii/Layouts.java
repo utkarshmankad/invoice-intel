@@ -36,6 +36,12 @@ final class Layouts {
     return new Line(words);
   }
 
+  /** Like {@link #line}, but the last word ends at {@code right}. */
+  static Line lineEndingAt(double right, double y, String text) {
+    Word last = line(0, y, text).words().getLast();
+    return line(right - last.x() - last.w(), y, text);
+  }
+
   /** One page whose words are in position order (top to bottom, left to right), like PDF text. */
   static TextLayer page(Line... lines) {
     List<Word> words =

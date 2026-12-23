@@ -15,10 +15,10 @@ import java.util.stream.Stream;
 /**
  * Layout layer (a) of PII detection (PII-2(a), architecture.md §6.3): the buyer's address blocks. A
  * block is the lines after a "Billing Address", "Shipping Address", "Ship To", "Bill To" or
- * "Deliver To" anchor in the anchor's column, up to the next known label or a vertical gap. The
- * first line is the buyer name (PERSON); later lines are ADDRESS, except that the buyer state is
- * kept (specs.md §6.1) and six-digit numbers are PIN codes. Lines labelled as phone or email are
- * typed as such rather than as ADDRESS. Spans that are seller data are dropped.
+ * "Deliver To" anchor that line up with its left or right edge, up to the next known label or a
+ * vertical gap. The first line is the buyer name (PERSON); later lines are ADDRESS, except that the
+ * buyer state is kept (specs.md §6.1) and six-digit numbers are PIN codes. Lines labelled as phone
+ * or email are typed as such rather than as ADDRESS. Spans that are seller data are dropped.
  */
 public final class AddressBlockDetector implements PiiDetector {
 
@@ -53,7 +53,9 @@ public final class AddressBlockDetector implements PiiDetector {
     for (TextPage page : layer.pages()) {
       PageText text = PageText.of(page);
       PageLayout layout = PageLayout.of(page);
-      for (PageLayout.Block block : layout.blocks(Labels.BUYER_ANCHORS, STOPS, List.of())) {
+      for (PageLayout.Block block :
+          layout.blocks(
+              Labels.BUYER_ANCHORS, STOPS, List.of(), PageLayout.Alignment.LEFT_OR_RIGHT)) {
         var typed = new ArrayList<Typed>();
         boolean first = true;
         for (List<Integer> line : block.lines()) {
