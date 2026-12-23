@@ -2,9 +2,12 @@ package dev.invoiceintel.pii;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import dev.invoiceintel.common.DocumentId;
 import dev.invoiceintel.text.TextLayer;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,6 +27,18 @@ class SellerBlockTaggerTest {
     assertThat(at).as("value present").isNotNegative();
     DocumentContext ctx = DocumentContext.of(DocumentId.random(), layer);
     return ctx.isSellerData(new PiiSpan(1, at, at + value.length(), PiiType.ADDRESS, "t"));
+  }
+
+  /**
+   * A page with a buyer block above the given lines, because without one weak blocks don't count.
+   */
+  private static TextLayer pageWithBuyer(Layouts.Line... lines) {
+    var all = new ArrayList<Layouts.Line>();
+    all.add(Layouts.lineEndingAt(550, 40, "Billing Address :"));
+    all.add(Layouts.lineEndingAt(550, 52, "Aarav Testwala"));
+    all.add(Layouts.lineEndingAt(550, 64, "77 Sample Street"));
+    all.addAll(List.of(lines));
+    return Layouts.page(all.toArray(Layouts.Line[]::new));
   }
 
   @Test
@@ -83,7 +98,7 @@ class SellerBlockTaggerTest {
   @ValueSource(strings = {"Ship From :", "Ships From :"})
   void tag_shipFromBlock_isTagged(String anchor) {
     TextLayer layer =
-        Layouts.page(
+        pageWithBuyer(
             Layouts.line(40, 100, anchor),
             Layouts.line(40, 112, "Fixture Warehouse, Jaipur 302001"),
             Layouts.lineEndingAt(550, 112, "Rohan Fixturekar"),
@@ -98,7 +113,7 @@ class SellerBlockTaggerTest {
   @ValueSource(strings = {"Regd Office :", "Regd. Office:", "Registered Office :"})
   void tag_centredCompanyFooter_isTaggedUpToItsContactLines(String anchor) {
     TextLayer layer =
-        Layouts.page(
+        pageWithBuyer(
             Layouts.lineCentredAt(297, 688, "Rohan Fixturekar"),
             Layouts.lineCentredAt(297, 700, anchor + " Fixture Services Private Limited"),
             Layouts.lineCentredAt(297, 716, "8th Floor, Test Center"),
@@ -119,8 +134,8 @@ class SellerBlockTaggerTest {
   @Test
   void tag_footerInAnotherColumn_isNotTagged() {
     TextLayer layer =
-        Layouts.page(
-            Layouts.lineCentredAt(200, 700, "Registered Office : Fixture Services"),
+        pageWithBuyer(
+            Layouts.lineCentredAt(200, 700, "Registered Office : Fixture Services Ltd"),
             Layouts.lineCentredAt(480, 712, "Rohan Fixturekar"));
 
     assertThat(tagged(layer, "Fixture Services")).isTrue();
@@ -131,17 +146,18 @@ class SellerBlockTaggerTest {
   @ValueSource(strings = {"Authorized Signatory", "Authorised Signatory"})
   void tag_companyAboveSignature_isTagged(String signature) {
     TextLayer rightAligned =
-        Layouts.page(
+        pageWithBuyer(
             Layouts.lineEndingAt(550, 500, "For Demotronics Private Limited :"),
             Layouts.lineEndingAt(550, 550, signature));
     TextLayer leftAligned =
-        Layouts.page(
+        pageWithBuyer(
+            Layouts.line(40, 300, "Sold By : Demotronics"),
             Layouts.line(300, 500, "For Demotronics"),
             Layouts.line(40, 512, "Rohan Fixturekar"),
             Layouts.line(300, 560, signature));
 
     assertThat(tagged(rightAligned, "Demotronics Private Limited")).isTrue();
-    assertThat(tagged(leftAligned, "Demotronics")).isTrue();
+    assertThat(tagged(leftAligned, "For Demotronics")).isTrue();
     assertThat(tagged(leftAligned, "Rohan Fixturekar")).isFalse();
   }
 
@@ -239,10 +255,225 @@ class SellerBlockTaggerTest {
             Layouts.lineEndingAt(550, 112, "Rohan Fixturekar"),
             Layouts.lineEndingAt(550, 124, "8th Floor, 12 Test Lane"),
             Layouts.lineEndingAt(550, 136, "Pune"),
-            Layouts.lineCentredAt(297, 700, "Registered Office : Fixture Services"),
+            Layouts.lineCentredAt(297, 700, "Registered Office : Fixture Services Ltd"),
             Layouts.lineCentredAt(297, 712, "8th Floor, Test Center, Pune"));
 
     assertThat(tagged(layer, "8th Floor, Test Center, Pune")).isTrue();
+  }
+
+  @Test
+  void tag_weakBlocksWithoutKnownBuyer_areNotTagged() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Rohan Fixturekar"),
+            Layouts.lineEndingAt(550, 500, "For Fixture Services Ltd"),
+            Layouts.lineEndingAt(550, 550, "Authorized Signatory"),
+            Layouts.lineCentredAt(297, 700, "Registered Office : Fixture Services Ltd"));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @Test
+  void tag_footerOrSignatureWithoutSellerName_isNotTagged() {
+    TextLayer layer =
+        pageWithBuyer(
+            Layouts.line(40, 200, "Sold By :"),
+            Layouts.line(40, 212, "Demotronics"),
+            Layouts.lineEndingAt(550, 500, "For Rohan Fixturekar"),
+            Layouts.lineEndingAt(550, 550, "Authorized Signatory"),
+            Layouts.lineCentredAt(297, 700, "Registered Office : Rohan Fixturekar"),
+            Layouts.lineCentredAt(297, 712, "care of Demotronics Ltd"));
+
+    assertThat(tagged(layer, "Demotronics")).isTrue();
+    assertThat(tagged(layer, "For Rohan Fixturekar")).isFalse();
+    assertThat(tagged(layer, "Registered Office : Rohan Fixturekar")).isFalse();
+  }
+
+  @ParameterizedTest(name = "{0} / {1}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "Phone: +91 98765 43210      | Telephone : 9876543210",
+        "Phone: 9876543210           | Contact : 98765-43210",
+        "Email: rohan@buyer.example  | Email : ROHAN@buyer.example",
+        // Two numbers, or a PIN next to the number.
+        "9876543210/9123456780       | Telephone : 9876543210",
+        "9876543210 / 9123456780     | Telephone : 9123456780",
+        "Pune 411001 9876543210      | Telephone : 9876543210",
+        "9876543210 411001           | Telephone : 9876543210",
+        "9198765 43210                | Telephone : 98765 43210",
+      })
+  void tag_footerWithBuyersContact_isNotTagged(String buyerLine, String footerLine) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Ship To :"),
+            Layouts.line(40, 112, "Rohan Fixturekar"),
+            Layouts.line(40, 124, buyerLine),
+            Layouts.lineCentredAt(297, 700, "Registered Office : Fixture Services Ltd"),
+            Layouts.lineCentredAt(297, 712, footerLine));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Phone: 98765 43210", "rohan@buyer.example", "+91-98765 43210"})
+  void tag_contactLineInShipFrom_isNotTagged(String contact) {
+    TextLayer layer =
+        pageWithBuyer(
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Fixture Warehouse"),
+            Layouts.line(40, 224, contact),
+            Layouts.line(40, 236, "Jaipur 302001"));
+
+    assertThat(tagged(layer, "Fixture Warehouse")).isTrue();
+    assertThat(tagged(layer, contact)).isFalse();
+    assertThat(tagged(layer, "Jaipur 302001")).isTrue();
+  }
+
+  @ParameterizedTest(name = "{0} / {1}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "Mr. Rohan Fixturekar       | Rohan Fixturekar",
+        "Name: Rohan Fixturekar     | Fixturekar Rohan",
+        "Rohan Kumar Fixturekar     | Rohan Fixturekar",
+        "Rohan Fixturekar           | Rohan Kumar Fixturekar",
+        "Smt Fixturekar             | Fixturekar",
+        // OCR joined the words around a middle initial; a name in another script.
+        "Rohan K Fixturekar         | RohanKFixturekar",
+        "रोहन परीक्षणकर                 | रोहन परीक्षणकर",
+      })
+  void tag_buyerNameWrittenDifferently_isRecognised(String buyer, String shipFrom) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Billing Address :"),
+            Layouts.lineEndingAt(550, 112, buyer),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, shipFrom));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @Test
+  void tag_buyerAddressPartWithoutNumber_isRecognised() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Billing Address :"),
+            Layouts.lineEndingAt(550, 112, "Rohan Fixturekar"),
+            Layouts.lineEndingAt(550, 124, "Sample Residency, Test Nagar"),
+            Layouts.lineEndingAt(550, 136, "NAVI MUMBAI, MAHARASHTRA, 400701"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Sample Residency"),
+            Layouts.lineCentredAt(297, 700, "Registered Office : Fixture Services Ltd"),
+            Layouts.lineCentredAt(297, 712, "Ground Floor, Navi Mumbai"));
+
+    assertThat(tagged(layer, "Ground Floor, Navi Mumbai")).isTrue();
+    String text = PageText.of(layer.pages().getFirst()).text();
+    int at = text.lastIndexOf("Sample Residency");
+    assertThat(
+            DocumentContext.of(DocumentId.random(), layer)
+                .isSellerData(new PiiSpan(1, at, at + 16, PiiType.ADDRESS, "t")))
+        .isFalse();
+  }
+
+  @Test
+  void tag_buildingOnTheBuyersNameLine_isRecognised() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(
+                40, 112, "Rohan Fixturekar, Sample Residency, Navi Mumbai, Maharashtra 400701"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Sample Residency"));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @Test
+  void tag_nameAndAddressOnOneLineWithoutComma_nameIsStillRecognised() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, "Rohan Fixturekar Flat 12 Test Lane"),
+            Layouts.line(40, 200, "Sold By :"),
+            Layouts.line(40, 212, "Fixture Traders LLP"),
+            Layouts.line(40, 224, "Rohan Fixturekar"),
+            Layouts.line(40, 236, "Somewhere Else"),
+            Layouts.line(320, 100, "Ship To :"),
+            Layouts.line(320, 112, "Aarav Testwala"),
+            Layouts.line(320, 200, "Ship From :"),
+            Layouts.line(320, 212, "Fixturekar Rohan"));
+
+    assertThat(tagged(layer, "Fixture Traders LLP")).isTrue();
+    assertThat(tagged(layer, "Somewhere Else")).isFalse();
+    assertThat(tagged(layer, "Fixturekar Rohan")).isFalse();
+  }
+
+  @Test
+  void tag_labelAboveTheBuyersName_isSkipped() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, "Name:"),
+            Layouts.line(40, 124, "Rohan Fixturekar"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Fixture Warehouse"),
+            Layouts.lineEndingAt(550, 500, "For Rohan Fixturekar Ltd"),
+            Layouts.lineEndingAt(550, 550, "Authorized Signatory"));
+
+    assertThat(tagged(layer, "Fixture Warehouse")).isTrue();
+    assertThat(tagged(layer, "For Rohan Fixturekar Ltd")).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1", "1 ", "a.", "a@", "@"})
+  void tag_veryLongLine_isHandled(String repeated) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, "Rohan Fixturekar"),
+            Layouts.line(40, 124, repeated.repeat(100_000)),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Fixture Warehouse"));
+
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(20), () -> assertThat(tagged(layer, "Fixture Warehouse")).isTrue());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "12 Test Lane",
+        "Flat 12 Test Lane",
+        "Test Road",
+        "Name:",
+        "Mr.",
+        "Phone: 9876543210",
+        "Email: someone@buyer.example",
+        "R K",
+        "नं. 12 Test Lane"
+      })
+  void tag_buyerBlockWithoutName_leavesWeakBlocksUntagged(String firstLine) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, firstLine),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Rohan Fixturekar"));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @Test
+  void tag_companyAsBuyer_doesNotMatchEveryCompany() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Billing Address :"),
+            Layouts.lineEndingAt(550, 112, "Testwala Private Limited"),
+            Layouts.lineCentredAt(297, 700, "Registered Office : Fixture Private Limited"));
+
+    assertThat(tagged(layer, "Fixture Private Limited")).isTrue();
   }
 
   @Test
@@ -262,8 +493,8 @@ class SellerBlockTaggerTest {
   @Test
   void tag_contactLineFarBelowFooter_isNotTagged() {
     TextLayer layer =
-        Layouts.page(
-            Layouts.lineCentredAt(297, 600, "Registered Office : Fixture Services"),
+        pageWithBuyer(
+            Layouts.lineCentredAt(297, 600, "Registered Office : Fixture Services Ltd"),
             Layouts.lineCentredAt(297, 700, "Contact : Rohan Fixturekar"));
 
     assertThat(tagged(layer, "Fixture Services")).isTrue();
