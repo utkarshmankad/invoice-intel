@@ -44,6 +44,15 @@ public final class GstinStateRule implements ValidationRule {
     if (isPseudonym(value)) {
       return RuleResult.warn("sellerGstin is a pseudonym token; checksum and state not checked");
     }
+    if (GstinChecksum.isValidOverseas(value)) {
+      boolean indianAddress =
+          Optional.ofNullable(extraction.sellerAddress())
+              .flatMap(a -> GstState.findIn(a.value()))
+              .isPresent();
+      return indianAddress
+          ? RuleResult.warn("sellerGstin is an overseas seller's, but sellerAddress is in India")
+          : RuleResult.pass();
+    }
     if (!GstinChecksum.isValid(value)) {
       return RuleResult.fail("sellerGstin fails the GSTIN format or check character");
     }
@@ -86,6 +95,12 @@ public final class GstinStateRule implements ValidationRule {
       }
     }
     return Optional.ofNullable(extraction.sellerAddress()).flatMap(a -> GstState.findIn(a.value()));
+  }
+
+  /** Whether the seller is an overseas supplier, whose every supply is inter-state (ADR-41). */
+  static boolean isOverseasSeller(InvoiceExtraction extraction) {
+    Field<String> gstin = extraction.sellerGstin();
+    return gstin != null && GstinChecksum.isValidOverseas(normalize(gstin.value()));
   }
 
   /** LLMs sometimes keep the spaces or hyphens a GSTIN is printed with, or lower-case it. */

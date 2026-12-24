@@ -23,4 +23,27 @@ public final class ValidateStageRepository {
         .map(DocumentClass::valueOf)
         .orElse(DocumentClass.OTHER);
   }
+
+  /**
+   * Whether two pages show invoice numbers and share none, so the PDF probably holds several
+   * invoices (ADR-41). Reads page numbers and tokens only, never a value.
+   */
+  public boolean showsSeveralInvoices(DocumentId documentId) {
+    return jdbc.sql(
+            """
+            WITH numbers AS (
+              SELECT DISTINCT page_no, token FROM pii_span
+              WHERE document_id = :id AND type = 'INVOICE_NUMBER'
+                AND run_no = (SELECT max(run_no) FROM pii_span WHERE document_id = :id)
+            )
+            SELECT EXISTS (
+              SELECT 1 FROM numbers a JOIN numbers b ON a.page_no < b.page_no
+              WHERE NOT EXISTS (
+                SELECT 1 FROM numbers c JOIN numbers d ON c.token = d.token
+                WHERE c.page_no = a.page_no AND d.page_no = b.page_no))
+            """)
+        .param("id", documentId.value())
+        .query(Boolean.class)
+        .single();
+  }
 }

@@ -27,6 +27,12 @@ final class GstExtractions {
     return body + GstinChecksum.checkChar(body);
   }
 
+  /** A valid synthetic GSTIN of an overseas digital seller: 99, year, country, number. */
+  static String overseasGstin() {
+    String body = "9917XYZ12345AB";
+    return body + GstinChecksum.checkChar(body);
+  }
+
   static Builder builder() {
     return new Builder();
   }

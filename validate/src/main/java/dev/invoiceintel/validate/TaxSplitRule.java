@@ -13,10 +13,11 @@ import java.util.Set;
  * inter-state supply carries IGST only. Checked per line, on lines that carry any of those four
  * taxes; CESS, VAT and CST are ignored (VAL-6 checks the tax regime).
  *
- * <p>The seller state comes from a valid seller GSTIN, else from {@code sellerAddress} (as in
- * VAL-4). UTGST is accepted in place of SGST in every state, since invoices print either for union
- * territories. An invoice without those taxes passes (exempt goods, pre-GST); missing or unknown
- * seller state or place of supply on a taxed invoice is a WARN.
+ * <p>An overseas supplier's GSTIN (VAL-4) makes every supply inter-state, whatever the place of
+ * supply. Otherwise the seller state comes from a valid seller GSTIN, else from {@code
+ * sellerAddress} (as in VAL-4). UTGST is accepted in place of SGST in every state, since invoices
+ * print either for union territories. An invoice without those taxes passes (exempt goods,
+ * pre-GST); missing or unknown seller state or place of supply on a taxed invoice is a WARN.
  */
 public final class TaxSplitRule implements ValidationRule {
 
@@ -36,6 +37,9 @@ public final class TaxSplitRule implements ValidationRule {
     if (!taxed) {
       return RuleResult.pass();
     }
+    if (GstinStateRule.isOverseasSeller(extraction)) {
+      return checkLines(extraction, false, " (overseas seller)");
+    }
     Optional<GstState> seller = GstinStateRule.sellerState(extraction);
     if (seller.isEmpty()) {
       return RuleResult.warn(
@@ -51,6 +55,11 @@ public final class TaxSplitRule implements ValidationRule {
     boolean intraState = seller.get() == supply.get();
     String states =
         " (seller state " + seller.get().code() + ", place of supply " + supply.get().code() + ")";
+    return checkLines(extraction, intraState, states);
+  }
+
+  private static RuleResult checkLines(
+      InvoiceExtraction extraction, boolean intraState, String states) {
     for (LineItem line : extraction.lineItems()) {
       Set<TaxType> types = splitTypes(line);
       if (types.isEmpty() || fits(types, intraState)) {
