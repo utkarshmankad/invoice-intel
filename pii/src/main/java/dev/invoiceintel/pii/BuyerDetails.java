@@ -10,8 +10,10 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * The name, street parts, phone numbers and email addresses printed under the document's buyer
@@ -47,6 +49,23 @@ final class BuyerDetails {
 
   private static final Pattern NOT_EMAIL = Pattern.compile("[\\s:,;<>]+");
 
+  /** As in {@link RegexDetector}, but it can't start inside a word, which keeps it linear. */
+  private static final Pattern EMAIL =
+      Pattern.compile("(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]++@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+
+  /** "Email-" can also be the start of an address, so both readings are kept. */
+  private static final Pattern EMAIL_LABEL =
+      Pattern.compile("(?i)^(?:email|e[-_.]mail|mail)[-_.](?:id[-_.])?");
+
+  /** The street can follow the name on the same line, after a comma or its first number. */
+  private static final Pattern NAME_END = Pattern.compile("[,\\d]");
+
+  private static final Pattern MESSRS = Pattern.compile("(?i)^\\W*+m/s\\b");
+
+  /** What follows an ID label, unless the "label" is the start of a name. */
+  private static final Pattern ID_VALUE =
+      Pattern.compile("(?i)[\\d:]|^\\W*+(?:(?:no|number)\\W*+)?$");
+
   /** Longer runs of digits hold no real number; only their start and end are looked at. */
   private static final int MAX_RUN = 64;
 
@@ -55,8 +74,31 @@ final class BuyerDetails {
   /** Words before or after a name that aren't part of it, in {@link LeakChecker#canonical} form. */
   private static final Set<String> NOT_NAMES =
       Set.of(
-          "mr", "mrs", "ms", "miss", "dr", "shri", "smt", "name", "private", "pvt", "limited",
-          "ltd", "llp", "company", "and", "the", "of");
+          "mr",
+          "mrs",
+          "ms",
+          "miss",
+          "dr",
+          "shri",
+          "smt",
+          "name",
+          "private",
+          "pvt",
+          "limited",
+          "ltd",
+          "llp",
+          "company",
+          "and",
+          "the",
+          "of",
+          "customer",
+          "buyer",
+          "consignee",
+          "recipient",
+          "attn",
+          "attention",
+          "kind",
+          "to");
 
   /** Words that show a line holds contact details or an address, not a name. */
   private static final Set<String> NAMELESS =
@@ -94,18 +136,41 @@ final class BuyerDetails {
           "apartment",
           "apartments",
           "residency",
-          "society");
+          "society",
+          "wing",
+          "phase",
+          "layout",
+          "enclave",
+          "complex",
+          "heights",
+          "bhavan",
+          "bhawan",
+          "marg",
+          "chowk",
+          "behind",
+          "landmark",
+          "village",
+          "taluka",
+          "district",
+          "gst",
+          "gstin");
 
   private final Set<String> values;
   private final Set<String> places;
   private final Set<Set<String>> names;
+  private final Set<String> initials;
   private final boolean known;
 
   private BuyerDetails(
-      Set<String> values, Set<String> places, Set<Set<String>> names, boolean known) {
+      Set<String> values,
+      Set<String> places,
+      Set<Set<String>> names,
+      Set<String> initials,
+      boolean known) {
     this.values = Set.copyOf(values);
     this.places = Set.copyOf(places);
     this.names = Set.copyOf(names);
+    this.initials = Set.copyOf(initials);
     this.known = known;
   }
 
@@ -116,7 +181,9 @@ final class BuyerDetails {
     var values = new HashSet<String>();
     var places = new HashSet<String>();
     var names = new HashSet<Set<String>>();
+    var initials = new HashSet<String>();
     boolean known = false;
+    boolean nameless = false;
     for (TextPage page : layer.pages()) {
       PageLayout layout = PageLayout.of(page);
       for (PageLayout.Block block :
@@ -127,26 +194,86 @@ final class BuyerDetails {
           continue;
         }
         lines.forEach(line -> addLine(line, values));
-        // "Name:" can have a line of its own.
-        int at = 0;
-        while (at < lines.size() - 1 && isNameLabel(lines.get(at))) {
-          at++;
-        }
-        known |= addName(lines.get(at), values, names);
-        String[] first = lines.get(at).split(",", 2);
-        var address = new ArrayList<String>(lines.subList(at + 1, lines.size()));
-        if (first.length > 1) {
-          address.addFirst(first[1]);
-        }
-        addPlaces(address, places);
+        boolean sure = addNames(lines, values, names, initials, places);
+        known |= sure;
+        nameless |= !sure;
       }
     }
     values.removeIf(PiiWords::isTooShort);
-    return new BuyerDetails(values, places, names, known);
+    return new BuyerDetails(values, places, names, initials, known && !nameless);
+  }
+
+  /**
+   * Adds the name and places of one buyer block. Lines that only label something are passed over.
+   *
+   * @return whether the block surely shows a name
+   */
+  private static boolean addNames(
+      List<String> lines,
+      Set<String> values,
+      Set<Set<String>> names,
+      Set<String> initials,
+      Set<String> places) {
+    boolean sure = true;
+    int at = 0;
+    for (; at < lines.size() - 1; at++) {
+      String line = lines.get(at);
+      if (isNameLabel(line)) {
+        continue;
+      }
+      // Below any other label something else than a name can stand, so it is only matched.
+      if (!isIdLine(line) && !isLabel(line)) {
+        break;
+      }
+      sure = false;
+      if (!isIdLine(line)) {
+        addName(line, values, names, initials);
+      }
+    }
+    String line = lines.get(at);
+    if (isIdLine(line)) {
+      return false;
+    }
+    sure &= addName(line, values, names, initials) && !isLabel(line);
+    String[] first = line.split(",", 2);
+    var address = new ArrayList<String>(lines.subList(at + 1, lines.size()));
+    if (first.length > 1) {
+      address.addFirst(first[1]);
+    }
+    addPlaces(address, places);
+    return sure;
   }
 
   private static boolean isNameLabel(String line) {
-    return NOT_NAMES.containsAll(List.of(LeakChecker.canonical(line).split(" ")));
+    return NOT_NAMES.containsAll(List.of(canonicalName(line).split(" ")));
+  }
+
+  private static boolean isLabel(String line) {
+    return line.strip().endsWith(":");
+  }
+
+  /** Whether the line is a tax ID or its label; "Pan" can also start a name. */
+  private static boolean isIdLine(String line) {
+    int end = Labels.prefixEnd(line, Labels.SELLER_ID_LABELS);
+    return end >= 0 && ID_VALUE.matcher(line.substring(end).split(",", 2)[0]).find();
+  }
+
+  /** In {@link LeakChecker#canonical} form, without a leading "M/s". */
+  private static String canonicalName(String text) {
+    return LeakChecker.canonical(MESSRS.matcher(text).replaceFirst(""));
+  }
+
+  /** The letters of a name made of initials only ("R K", "R.K.", "RK"), else empty. */
+  private static String initialsOf(String text) {
+    List<String> words =
+        Stream.of(canonicalName(NAME_END.split(text, 2)[0]).split(" "))
+            .filter(word -> !NOT_NAMES.contains(word))
+            .toList();
+    boolean initials =
+        words.size() == 1
+            ? words.getFirst().length() == 2
+            : words.stream().allMatch(word -> word.length() == 1);
+    return initials ? String.join("", words) : "";
   }
 
   /**
@@ -154,16 +281,16 @@ final class BuyerDetails {
    *
    * @return whether it is surely a name; words before an address or contact word may not be
    */
-  private static boolean addName(String line, Set<String> values, Set<Set<String>> names) {
-    // The street can follow the name on the same line, after a comma or its first number.
-    String name = line.split("[,\\d]", 2)[0];
+  private static boolean addName(
+      String line, Set<String> values, Set<Set<String>> names, Set<String> initials) {
+    String name = NAME_END.split(line, 2)[0];
     // canonical() splits words of some scripts into single letters.
     boolean otherScript =
         !PiiWords.isTooShort(name)
             && name.codePoints().anyMatch(c -> c > 127 && Character.isLetter(c));
     boolean sure = true;
     var words = new LinkedHashSet<String>();
-    for (String word : LeakChecker.canonical(name).split(" ")) {
+    for (String word : canonicalName(name).split(" ")) {
       if (NAMELESS.contains(word)) {
         sure = false;
         break;
@@ -176,8 +303,16 @@ final class BuyerDetails {
       values.add(String.join(" ", words));
       names.add(Set.copyOf(words));
     }
-    if (words.isEmpty() && !otherScript) {
-      return false;
+    if (!otherScript) {
+      String letters = initialsOf(line);
+      if (!letters.isEmpty()) {
+        // Too short to look for inside other text, so it can't rule out a weak block.
+        initials.add(letters);
+        return false;
+      }
+      if (words.isEmpty()) {
+        return false;
+      }
     }
     // As printed too: initials and words that canonical() splits up count only there.
     values.add(name);
@@ -243,11 +378,19 @@ final class BuyerDetails {
   }
 
   private static List<String> emails(String text) {
-    return NOT_EMAIL
-        .splitAsStream(text)
-        .filter(word -> word.indexOf('@') > 0 && word.indexOf('@') < word.length() - 1)
-        .filter(Labels::hasAlnum)
-        .toList();
+    // Whole words too: they cover addresses with letters outside a-z.
+    Stream<String> words =
+        NOT_EMAIL
+            .splitAsStream(text)
+            .filter(word -> word.indexOf('@') > 0 && word.indexOf('@') < word.length() - 1)
+            .filter(Labels::hasAlnum);
+    Stream<String> addresses =
+        EMAIL
+            .matcher(text)
+            .results()
+            .map(MatchResult::group)
+            .flatMap(email -> Stream.of(email, EMAIL_LABEL.matcher(email).replaceFirst("")));
+    return Stream.concat(words, addresses).distinct().toList();
   }
 
   private static void addPhone(String digits, int start, Set<String> phones) {
@@ -267,7 +410,10 @@ final class BuyerDetails {
     return !phones(text).isEmpty() || !emails(text).isEmpty();
   }
 
-  /** Whether no sure buyer name was found, so nothing can be ruled out as the buyer's. */
+  /**
+   * Whether a buyer block shows no sure name, or there is none, so nothing can be ruled out as the
+   * buyer's.
+   */
   boolean isUnknown() {
     return !known;
   }
@@ -275,18 +421,22 @@ final class BuyerDetails {
   /** Whether {@code text} holds the buyer's name, phone, email or a numbered part of the street. */
   boolean in(String text) {
     LeakChecker.Haystack haystack = LeakChecker.Haystack.of(text);
-    return values.stream().anyMatch(haystack::contains) || hasName(haystack);
+    return values.stream().anyMatch(haystack::contains)
+        || hasName(haystack, MIN_NAME_WORDS)
+        || initials.contains(initialsOf(text));
   }
 
-  /** As {@link #in}, or a building or locality of the buyer, which a seller could share. */
+  /**
+   * As {@link #in}, or one word of the name, a building or a locality, which a seller could share.
+   */
   boolean mayBeIn(String text) {
     LeakChecker.Haystack haystack = LeakChecker.Haystack.of(text);
-    return in(text) || places.stream().anyMatch(haystack::contains);
+    return in(text) || hasName(haystack, 1) || places.stream().anyMatch(haystack::contains);
   }
 
-  private boolean hasName(LeakChecker.Haystack haystack) {
+  private boolean hasName(LeakChecker.Haystack haystack, int minWords) {
     return names.stream()
-        .anyMatch(name -> name.stream().filter(haystack::contains).count() >= MIN_NAME_WORDS);
+        .anyMatch(name -> name.stream().filter(haystack::contains).count() >= minWords);
   }
 
   @Override
