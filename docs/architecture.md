@@ -830,11 +830,20 @@ docScore = min(field confidences of required fields)
          × (0.9 ^ number of WARNs)
          × (classifier and LLM documentClass agree ? 1 : 0.8)
 
-AUTO_APPROVED  if docScore ≥ approveThreshold (config, start at 0.85) and no FAIL
+AUTO_APPROVED  if docScore ≥ approveThreshold (config, 0.80), no FAIL, classes agree
+               and no review check applies
 FAILED         if extraction missing or PII_LEAK
 NEEDS_REVIEW   otherwise
 ```
 Thresholds are tuned from eval results to meet the false auto-approval target (≤ 2%, spec §9).
+
+Review checks (M5.8, ADR-41) send a document to review whatever its score, each with its own reason:
+- `SEVERAL_INVOICES`: two pages show `INVOICE_NUMBER` tokens and share none, so the PDF probably holds
+  several invoices, of which only one is extracted (`ValidateStageRepository.showsSeveralInvoices`
+  reads page numbers and tokens of `pii_span`, passed on as `ValidationContext.severalInvoices`).
+- `HIDDEN_SELLER_ADDRESS`: `sellerAddress` holds a PII token or `[REDACTED:…]`, so it is probably mixed
+  with the buyer's address.
+- `UNSURE_FIELD`: `reverseCharge` is present with a confidence below the threshold.
 
 Implementation (M4.6): `ConfidenceScorer.decide(extraction, results, context)` returns a
 `Decision(score, outcome, reasons)` with `DecisionOutcome` `AUTO_APPROVED`/`NEEDS_REVIEW`/`FAILED`.
@@ -847,7 +856,7 @@ is the `FAILED` decision (PII_LEAK already fails the Extract stage, §5.1). `rea
 FAIL and WARN (`RULE_FAIL`/`RULE_WARN` with the rule ID and message), then `CLASS_MISMATCH` and, for a
 `NEEDS_REVIEW` without FAIL, `LOW_CONFIDENCE` naming the score, threshold and lowest required field
 path (e.g. `lineItems[0].netAmount`), never values; `EXTRACTION_MISSING` for `FAILED`. The threshold
-is a constructor argument (default `ConfidenceScorer.DEFAULT_APPROVE_THRESHOLD`, 0.85); the Validate
+is a constructor argument (default `ConfidenceScorer.DEFAULT_APPROVE_THRESHOLD`, 0.80); the Validate
 stage (M4.7) binds it from config. `DecisionStore.replace/find` writes and reads the `decision` row
 inside the caller's transaction.
 
@@ -1402,7 +1411,7 @@ local-llm}`, `ner.{model-dir, threshold}`, `local-llm.endpoint`; M2.9), `llm.mod
 `llm.max-concurrent-calls.<provider>`, `llm.default-max-concurrent-calls` (M3.3),
 `llm.extraction.{model, strategy}`, `llm.ollama.base-url`, `llm.anthropic.{base-url, api-key,
 max-tokens, timeout}` (M3.8), `validate.approve-threshold` (VAL-8, `VALIDATE_APPROVE_THRESHOLD`,
-default 0.85, within (0, 1]; M4.7), `order-history.mapping-file` (REC-1,
+default 0.80, within (0, 1]; M4.7, M5.8), `order-history.mapping-file` (REC-1,
 `ORDER_HISTORY_MAPPING_FILE`, default `config/order-history-mapping.yml` relative to the working
 directory; M6.1),
 `storage.*`, `text.*` (DPI, OCR languages, `tessdata-path`, `min-text-chars`,
@@ -1686,6 +1695,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-38 | The country ("IN", "India") stays readable at the end of an address line and isn't spread by `CopyFinder` (owner decision 2026-12-24, M5.6); a buyer name found under a heading also marks the same address printed again without one | Keep hiding the country; stop spreading two-letter values; one rule per invoice template | Once right-aligned blocks were found, recall rose from 86.9% to 98.0% but precision fell from 75.0% to 59.7%: 66 of 171 wrong spans were two-letter address spans, the "IN" under each address and copies of it in ordinary text. The country identifies nobody on Indian invoices. The repeated address is wrapped differently, so it is no copy of the labelled one. Limit: a line right under a name that stands alone is hidden even if it isn't an address (recall bias) |
 | ADR-39 | The company footer ("Registered Office" with its contact lines), the "For ..." line above "Authorized Signatory" and "Ship From" blocks are seller data; `PERSON` and `ADDRESS` spans are cut at seller data instead of being hidden whole (owner decision 2026-12-24, M5.6) | Keep hiding them; leave them readable without the leak-check exemption of ADR-36; hide crossing spans whole | Precision was 76.3% on the 20 labels. Of the 81 wrong spans, about 36 were in footers and signature lines, and about 10 ran from the seller's address into the buyer's, because side-by-side columns interleave in the text. Seller details are not PII (§6.1). Limits: a buyer name or place that is also in these parts no longer fails the leak check; a buyer line mistaken for seller data would become readable, so the rules need a fixed heading or caption, and a part that holds the buyer's name, contact details or address parts is never seller data, nor is any such part when a buyer block shows no sure name (fail closed). A "Ship From" block shows no company name, so only its heading and the absence of buyer details speak for it: a second address of the buyer there, with no name, would stay readable |
 | ADR-40 | The eval compares `sellerAddress` without punctuation, spacing or a country ("IN", "India") at the end; every word and number must still match, in order, and two numbers are never joined (owner decision 2026-12-24, M5.6) | Keep the exact match; count shared words above a threshold; also ignore a seller name in front | In the M5.6 run 17 of 20 addresses counted as wrong, but 7 differed only in punctuation or spacing and up to 4 only in the country. A threshold would hide missing words, and a seller name in the address is a real difference. Accuracy figures from before and after this change aren't comparable |
+| ADR-41 | Auto-approval starts at a score of 0.80 instead of 0.85, and three checks send a document to review whatever its score: several invoices in one PDF, hidden personal data in the seller address, reverse charge read with less confidence than the threshold. Differing document classes also always go to review. VAL-4 accepts the GSTIN of an overseas digital supplier (99, year, country code, serial number) with a valid check character, and VAL-5 treats its supplies as inter-state (owner decision 2026-12-24, M5.8) | Only lower the threshold; 0.75 with the same checks; leave out `buyerState` from the score | On the M5.6 baseline 0.85 approved 3 of 20 (1 wrong) and 0.80 alone 8 (3 wrong); with the checks and the GSTIN fix the estimate is 7 (1 wrong). 0.75 would approve 9 (1 wrong), but with 20 documents that is too close a fit. Code 99 ("Other Country") and the single all-India IGST registration are in government sources; the layout of the number is only in third-party guides (checked 2026-12-24), backed by valid check characters on 3 labelled invoices. Limits: invoices on the same page, or whose numbers the PII stage missed, aren't noticed; the rates are estimates from stored scores until the next model run |
 
 ---
 

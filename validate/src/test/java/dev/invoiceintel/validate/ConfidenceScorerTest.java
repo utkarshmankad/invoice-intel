@@ -101,12 +101,7 @@ class ConfidenceScorerTest {
         scorer.decide(ExtractionFixtures.consistentTaxInvoice(), List.of(), TAX_INVOICE_HINT);
 
     assertThat(decision.score()).isEqualByComparingTo("0.80");
-    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.NEEDS_REVIEW);
-    assertThat(decision.reasons())
-        .containsExactly(
-            DecisionReason.of(
-                Code.LOW_CONFIDENCE,
-                "Score 0.8000 below 0.85; lowest required field sellerName at 0.80"));
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.AUTO_APPROVED);
   }
 
   @Test
@@ -216,7 +211,7 @@ class ConfidenceScorerTest {
   @CsvSource({
     "0, 1.0000, AUTO_APPROVED",
     "1, 0.9000, AUTO_APPROVED",
-    "2, 0.8100, NEEDS_REVIEW",
+    "2, 0.8100, AUTO_APPROVED",
     "3, 0.7290, NEEDS_REVIEW"
   })
   void decide_eachWarn_multipliesByPointNine(int warns, String score, DecisionOutcome outcome) {
@@ -242,10 +237,7 @@ class ConfidenceScorerTest {
         .containsExactly(
             DecisionReason.of(
                 Code.CLASS_MISMATCH,
-                "Class hint CREDIT_NOTE differs from extracted class TAX_INVOICE"),
-            DecisionReason.of(
-                Code.LOW_CONFIDENCE,
-                "Score 0.8000 below 0.85; lowest required field documentClass at 1.00"));
+                "Class hint CREDIT_NOTE differs from extracted class TAX_INVOICE"));
   }
 
   @Test
@@ -265,15 +257,94 @@ class ConfidenceScorerTest {
     assertThat(decision.score()).isEqualByComparingTo("0");
   }
 
-  @ParameterizedTest(name = "confidence {0} vs threshold 0.85 → {1}")
+  @ParameterizedTest(name = "confidence {0} vs threshold 0.80 → {1}")
   @CsvSource({
-    "0.85, AUTO_APPROVED",
-    "0.84996, AUTO_APPROVED", // rounds to 0.8500
-    "0.84994, NEEDS_REVIEW",
+    "0.80, AUTO_APPROVED",
+    "0.79996, AUTO_APPROVED", // rounds to 0.8000
+    "0.79994, NEEDS_REVIEW",
     "0.5, NEEDS_REVIEW"
   })
   void decide_thresholdIsInclusive_onTheRoundedScore(double confidence, DecisionOutcome outcome) {
     assertThat(scorer.decide(uniform(confidence), List.of(), NO_HINT).outcome()).isEqualTo(outcome);
+  }
+
+  @Test
+  void decide_severalInvoicesInTheDocument_needsReview() {
+    var several = new ValidationContext(DocumentId.random(), DocumentClass.OTHER, true);
+
+    Decision decision = scorer.decide(uniform(0.95), List.of(), several);
+
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.NEEDS_REVIEW);
+    assertThat(decision.score()).isEqualByComparingTo("0.95");
+    assertThat(decision.reasons())
+        .containsExactly(
+            DecisionReason.of(
+                Code.SEVERAL_INVOICES,
+                "Pages show different invoice numbers; only one invoice was extracted"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "Unit 4, ADDRESS_ABCD2345, Sample City",
+        "Unit 4, PIN_CODE_ABCD2345",
+        "Unit 4, [REDACTED:PIN_CODE]"
+      })
+  void decide_hiddenPartInSellerAddress_needsReviewWithoutQuotingIt(String address) {
+    Decision decision = scorer.decide(withOptional(address, null), List.of(), NO_HINT);
+
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.NEEDS_REVIEW);
+    assertThat(decision.reasons())
+        .containsExactly(
+            DecisionReason.of(
+                Code.HIDDEN_SELLER_ADDRESS,
+                "sellerAddress holds hidden personal data, so it may be mixed with the buyer's"));
+  }
+
+  @ParameterizedTest(name = "reverseCharge at {0} → {1}")
+  @CsvSource({"0.5, NEEDS_REVIEW", "0.79, NEEDS_REVIEW", "0.80, AUTO_APPROVED"})
+  void decide_unsureReverseCharge_needsReview(double confidence, DecisionOutcome outcome) {
+    Decision decision =
+        scorer.decide(
+            withOptional("Unit 4, Sample City", Field.llm(false, confidence)), List.of(), NO_HINT);
+
+    assertThat(decision.outcome()).isEqualTo(outcome);
+    assertThat(decision.reasons())
+        .extracting(DecisionReason::code)
+        .containsExactlyElementsOf(
+            outcome == DecisionOutcome.AUTO_APPROVED ? List.of() : List.of(Code.UNSURE_FIELD));
+  }
+
+  @Test
+  void decide_missingOptionalFields_doNotForceReview() {
+    assertThat(scorer.decide(withOptional(null, null), List.of(), NO_HINT).outcome())
+        .isEqualTo(DecisionOutcome.AUTO_APPROVED);
+  }
+
+  /** Confident required fields with the given seller address and reverse charge. */
+  private static InvoiceExtraction withOptional(String address, Field<Boolean> reverseCharge) {
+    InvoiceExtraction x = uniform(0.95);
+    return new InvoiceExtraction(
+        x.documentClass(),
+        x.invoiceNumber(),
+        x.invoiceDate(),
+        x.orderNumber(),
+        x.orderDate(),
+        x.sellerName(),
+        x.sellerGstin(),
+        x.sellerPan(),
+        address == null ? null : Field.llm(address, 0.9),
+        x.placeOfSupply(),
+        x.placeOfDelivery(),
+        x.buyerState(),
+        reverseCharge,
+        x.currency(),
+        x.subtotal(),
+        x.totalTax(),
+        x.grandTotal(),
+        x.amountInWords(),
+        x.originalInvoiceRef(),
+        x.lineItems());
   }
 
   @Test

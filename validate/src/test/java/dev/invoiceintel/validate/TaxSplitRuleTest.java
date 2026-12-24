@@ -40,6 +40,30 @@ class TaxSplitRuleTest {
   }
 
   @Test
+  void check_overseasSellerWithIgst_passesWithoutPlaceOfSupply() {
+    var extraction =
+        builder().sellerGstin(GstExtractions.overseasGstin()).lines(List.of(IGST)).build();
+
+    assertThat(check(extraction)).isEqualTo(RuleResult.pass());
+  }
+
+  @Test
+  void check_overseasSellerWithCgstSgst_fails() {
+    var extraction =
+        builder()
+            .sellerGstin(GstExtractions.overseasGstin())
+            .placeOfSupply("Karnataka")
+            .lines(List.of(CGST, SGST))
+            .build();
+
+    assertThat(check(extraction))
+        .isEqualTo(
+            RuleResult.fail(
+                "line 1: inter-state supply needs IGST only (overseas seller), found [CGST,"
+                    + " SGST]"));
+  }
+
+  @Test
   void id_isVal5() {
     assertThat(rule.id()).isEqualTo("VAL-5");
   }

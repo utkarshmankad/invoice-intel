@@ -20,6 +20,12 @@ public record DecisionReason(Code code, String ruleId, String message) {
     RULE_WARN,
     /** The Text stage's class hint and the LLM's {@code documentClass} differ. */
     CLASS_MISMATCH,
+    /** Pages show different invoice numbers, but only one invoice is extracted (ADR-41). */
+    SEVERAL_INVOICES,
+    /** The seller address holds tokens of hidden personal data (ADR-41). */
+    HIDDEN_SELLER_ADDRESS,
+    /** An optional field that matters was read with too little confidence (ADR-41). */
+    UNSURE_FIELD,
     /** The score is below the approve threshold. */
     LOW_CONFIDENCE,
     /** There is no extraction to decide on. */

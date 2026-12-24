@@ -119,6 +119,40 @@ class GstinStateRuleTest {
         .isEqualTo(RuleResult.fail("sellerGstin state code " + code + " is not a GST state code"));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"1 Sample Quay, Sample Port 123456", ""})
+  void check_overseasSeller_passes(String address) {
+    var extraction =
+        builder()
+            .sellerGstin(GstExtractions.overseasGstin())
+            .sellerAddress(address.isEmpty() ? null : address)
+            .build();
+
+    assertThat(check(extraction)).isEqualTo(RuleResult.pass());
+  }
+
+  @Test
+  void check_overseasGstinWithIndianAddress_warns() {
+    var extraction =
+        builder()
+            .sellerGstin(GstExtractions.overseasGstin())
+            .sellerAddress(ADDRESS.formatted("Karnataka"))
+            .build();
+
+    assertThat(check(extraction))
+        .isEqualTo(
+            RuleResult.warn("sellerGstin is an overseas seller's, but sellerAddress is in India"));
+  }
+
+  @Test
+  void check_overseasGstinWithBadCheckCharacter_fails() {
+    String valid = GstExtractions.overseasGstin();
+    char wrong = valid.charAt(14) == '0' ? '1' : '0';
+
+    assertThat(check(builder().sellerGstin(valid.substring(0, 14) + wrong).build()).outcome())
+        .isEqualTo(RuleOutcome.FAIL);
+  }
+
   @Test
   void check_pseudonymToken_warnsWithoutQuotingIt() {
     var extraction =

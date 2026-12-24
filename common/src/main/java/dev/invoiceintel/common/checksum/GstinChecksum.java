@@ -14,11 +14,23 @@ public final class GstinChecksum {
   private static final Pattern FORMAT =
       Pattern.compile("\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]");
 
+  /**
+   * GSTIN of an overseas supplier of digital services (OIDAR): 99 for "Other Country", the year, a
+   * three-letter country code, a serial number and three characters, the last one the check.
+   */
+  private static final Pattern OVERSEAS_FORMAT =
+      Pattern.compile("99\\d{2}[A-Z]{3}\\d{5}[0-9A-Z]{3}");
+
   private GstinChecksum() {}
 
   /** Whether {@code gstin} has the GSTIN layout and a matching check character. */
   public static boolean isValid(CharSequence gstin) {
     return FORMAT.matcher(gstin).matches() && hasValidCheckChar(gstin);
+  }
+
+  /** Whether {@code gstin} is an overseas supplier's, with a matching check character (ADR-41). */
+  public static boolean isValidOverseas(CharSequence gstin) {
+    return OVERSEAS_FORMAT.matcher(gstin).matches() && hasValidCheckChar(gstin);
   }
 
   /**

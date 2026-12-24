@@ -65,6 +65,21 @@ class GstinChecksumTest {
   }
 
   @ParameterizedTest
+  @CsvSource({
+    "9917XYZ12345AB, true",
+    "9923XYZ00001OS, true",
+    "2717XYZ12345AB, false", // an Indian state code
+    "99ABCDE1234F1Z, false", // the ordinary layout
+    "9917XY123456AB, false",
+  })
+  void isValidOverseas_needsCode99YearAndCountry(String body, boolean expected) {
+    char check = GstinChecksum.checkChar(body);
+
+    assertThat(GstinChecksum.isValidOverseas(body + check)).isEqualTo(expected);
+    assertThat(GstinChecksum.isValidOverseas(body + (check == '0' ? '1' : '0'))).isFalse();
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"", "27AAPFU0939F1Z", "27aapfu0939f1zv", "27AAPFU0939F1-V"})
   void hasValidCheckChar_wrongLengthOrCharacters_isFalse(String value) {
     assertThat(GstinChecksum.hasValidCheckChar(value)).isFalse();
