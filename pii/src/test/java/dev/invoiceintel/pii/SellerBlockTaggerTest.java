@@ -466,6 +466,207 @@ class SellerBlockTaggerTest {
   }
 
   @Test
+  void tag_oneBuyerBlockWithoutName_leavesWeakBlocksUntagged() {
+    TextLayer layer =
+        pageWithBuyer(
+            Layouts.line(40, 40, "Ship To :"),
+            Layouts.line(40, 52, "12 Test Lane"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Rohan Fixturekar"));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @Test
+  void tag_emptyBuyerBlockBesideANamedOne_doesNotCount() {
+    TextLayer layer =
+        pageWithBuyer(
+            Layouts.line(40, 40, "Ship To :"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Fixture Warehouse"));
+
+    assertThat(tagged(layer, "Fixture Warehouse")).isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "Customer:",
+        "Customer Name",
+        "Buyer",
+        "Consignee",
+        "Recipient",
+        "Attn",
+        "Kind Attn:",
+        "To",
+        "M/s",
+        "GSTIN: 27FIXTURE01",
+        "PAN No: FIXTUREPAN",
+        "PAN",
+        "Delivery Instructions:",
+      })
+  void tag_labelInsteadOfTheBuyersName_isNoName(String label) {
+    TextLayer onlyLabel =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, label),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Rohan Fixturekar"));
+    TextLayer labelAndStreet =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, label),
+            Layouts.line(40, 124, "12 Test Lane"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Rohan Fixturekar"));
+
+    assertThat(tagger.tag(onlyLabel)).isEmpty();
+    assertThat(tagger.tag(labelAndStreet)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Customer:", "Buyer", "Consignee :", "Kind Attn:", "To"})
+  void tag_nameBelowANameLabel_isTheBuyersName(String label) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, label),
+            Layouts.line(40, 124, "Rohan Fixturekar"),
+            Layouts.line(40, 200, "Sold By :"),
+            Layouts.line(40, 212, "Fixture Traders LLP"),
+            Layouts.line(40, 224, "Rohan Fixturekar"),
+            Layouts.line(40, 236, "Somewhere Else"),
+            Layouts.line(320, 200, "Ship From :"),
+            Layouts.line(320, 212, "Fixture Warehouse"));
+
+    assertThat(tagged(layer, "Fixture Traders LLP")).isTrue();
+    assertThat(tagged(layer, "Somewhere Else")).isFalse();
+    assertThat(tagged(layer, "Fixture Warehouse")).isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"GSTIN: 27FIXTURE01", "Delivery Instructions:"})
+  void tag_lineBelowAnotherLabel_isMatchedButNoSureName(String label) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, label),
+            Layouts.line(40, 124, "Rohan Fixturekar"),
+            Layouts.line(40, 200, "Sold By :"),
+            Layouts.line(40, 212, "Fixture Traders LLP"),
+            Layouts.line(40, 224, "GSTIN: 07FIXTURE01"),
+            Layouts.line(40, 236, "Rohan Fixturekar"),
+            Layouts.line(320, 200, "Ship From :"),
+            Layouts.line(320, 212, "Fixture Warehouse"));
+
+    assertThat(tagged(layer, "GSTIN: 07FIXTURE01")).isTrue();
+    String text = PageText.of(layer.pages().getFirst()).text();
+    int at = text.lastIndexOf("Rohan Fixturekar");
+    assertThat(
+            DocumentContext.of(DocumentId.random(), layer)
+                .isSellerData(new PiiSpan(1, at, at + 16, PiiType.PERSON, "t")))
+        .isFalse();
+    assertThat(tagged(layer, "Fixture Warehouse")).isFalse();
+  }
+
+  @Test
+  void tag_buyerWhoseNameStartsLikeAnIdLabel_isStillAName() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Bill To :"),
+            Layouts.line(40, 112, "Pan Testwala"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, "Fixture Warehouse"),
+            Layouts.line(320, 200, "Ship From :"),
+            Layouts.line(320, 212, "Pan Testwala"));
+
+    assertThat(tagged(layer, "Fixture Warehouse")).isTrue();
+    assertThat(tagged(layer, "Pan Testwala")).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Fixturekar", "R. Fixturekar", "Rohan", "Fixturekar House"})
+  void tag_oneSharedNameWord_isEnoughInWeakBlocks(String written) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Billing Address :"),
+            Layouts.lineEndingAt(550, 112, "Rohan Fixturekar"),
+            Layouts.line(40, 200, "Ship From :"),
+            Layouts.line(40, 212, written),
+            Layouts.lineEndingAt(550, 500, "For " + written + " Ltd"),
+            Layouts.lineEndingAt(550, 550, "Authorized Signatory"),
+            Layouts.lineCentredAt(297, 700, "Registered Office : " + written + " Ltd"));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @Test
+  void tag_oneSharedNameWordInSoldBy_doesNotEndTheBlock() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Billing Address :"),
+            Layouts.lineEndingAt(550, 112, "Rohan Kumar Fixturekar"),
+            Layouts.line(40, 200, "Sold By :"),
+            Layouts.line(40, 212, "Kumar Traders"),
+            Layouts.line(40, 224, "Unit 4, Ring Road"));
+
+    assertThat(tagged(layer, "Kumar Traders")).isTrue();
+    assertThat(tagged(layer, "Unit 4, Ring Road")).isTrue();
+  }
+
+  @ParameterizedTest(name = "{0} / {1}")
+  @CsvSource(
+      delimiterString = " / ",
+      value = {
+        "Email/rohan@buyer.example / Contact : rohan@buyer.example",
+        "Email-rohan@buyer.example / Contact : rohan@buyer.example",
+        "E-mail_rohan@buyer.example / Contact : rohan@buyer.example",
+        "Ph 1|rohan@buyer.example|x / Contact : rohan@buyer.example",
+        "(rohan@buyer.example) / Contact : rohan@buyer.example",
+        "Contact rohan@buyer.example / Email/rohan@buyer.example",
+        "Contact rohan@buyer.example / Email-rohan@buyer.example",
+      })
+  void tag_emailJoinedToOtherText_isRecognised(String buyerLine, String footerLine) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 100, "Ship To :"),
+            Layouts.line(40, 112, "Rohan Fixturekar"),
+            Layouts.line(40, 124, buyerLine),
+            Layouts.lineCentredAt(297, 700, "Registered Office : Fixture Services Ltd"),
+            Layouts.lineCentredAt(297, 712, footerLine));
+
+    assertThat(tagger.tag(layer)).isEmpty();
+  }
+
+  @ParameterizedTest(name = "{0} / {1}")
+  @CsvSource(
+      delimiterString = " / ",
+      value = {
+        "R K / R K",
+        "R.K. / R K",
+        "Mr. R K / R. K.",
+        "R K / Mr R K",
+        "RK / R.K.",
+        "R K, 12 Test Lane / R K, Somewhere",
+      })
+  void tag_initialsOnlyName_endsASoldByBlock(String buyer, String line) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.lineEndingAt(550, 100, "Billing Address :"),
+            Layouts.lineEndingAt(550, 112, buyer),
+            Layouts.line(40, 200, "Sold By :"),
+            Layouts.line(40, 212, "R K Traders"),
+            Layouts.line(40, 224, line),
+            Layouts.line(40, 236, "Elsewhere Road"),
+            Layouts.line(320, 200, "Ship From :"),
+            Layouts.line(320, 212, "Fixture Warehouse"));
+
+    assertThat(tagged(layer, "R K Traders")).isTrue();
+    assertThat(tagged(layer, "Elsewhere Road")).isFalse();
+    assertThat(tagged(layer, "Fixture Warehouse")).isFalse();
+  }
+
+  @Test
   void tag_companyAsBuyer_doesNotMatchEveryCompany() {
     TextLayer layer =
         Layouts.page(
