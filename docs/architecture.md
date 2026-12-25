@@ -671,6 +671,12 @@ it never falls back to another image. Each strategy has its own prompt
 (`ExtractionStrategy.defaultPrompt()`): `invoice-extraction/v1`, `invoice-extraction-vision/v1`
 (evidence is the page only, no line markers), `invoice-extraction-hybrid/v1`.
 
+Known limits of the image strategies (found while preparing M5.7, open in plan.md): masks cover only
+words of the text layer, so QR codes, barcodes and handwriting stay visible in the images, and
+`VISION`/`HYBRID` must not run on real invoices with a remote model until that is closed. `VISION`
+also can't succeed on a masked invoice: the required `invoiceNumber` and `orderNumber` are covered
+and the prompt says a covered field is null, so the answer fails validation.
+
 **Structured output (EXT-1):** Java records mirror the spec §5 schema
 (`InvoiceExtraction`, `LineItem`, `TaxLine`, `Field<T>{value, confidence, evidence}`).
 Spring AI structured output generates the JSON schema from the records; responses are
@@ -1464,8 +1470,10 @@ directory; M6.1),
   (`TestcontainersConfiguration` in `app/src/integrationTest`).
 - `invoice-intel.llm.*` (M3.8): `application.yaml` registers `claude-sonnet` (provider
   `anthropic`, model ID `LLM_ANTHROPIC_MODEL_ID`, default `claude-sonnet-5-5`, USD 2.00/10.00 per
-  million tokens, list price checked 2026-10-30) and `local` (provider `ollama`, model ID
-  `LLM_OLLAMA_MODEL_ID`, price 0), both text + vision. The Extract stage uses
+  million tokens, list price checked 2026-10-30), `claude-haiku` (M5.7, provider `anthropic`, model
+  ID `LLM_ANTHROPIC_HAIKU_MODEL_ID`, default `claude-haiku-5-5`, USD 0.10/0.50 per million tokens for
+  prompts up to 100K tokens, checked 2026-12-26) and `local` (provider `ollama`, model ID
+  `LLM_OLLAMA_MODEL_ID`, price 0), all text + vision. The Extract stage uses
   `LLM_EXTRACTION_MODEL` (default blank: stage off) with `LLM_EXTRACTION_STRATEGY` (default
   `text`). The Anthropic key comes only from `LLM_ANTHROPIC_API_KEY` (default empty); Ollama's
   server from `LLM_OLLAMA_BASE_URL` (default loopback). Tests point the `local` model at WireMock.
