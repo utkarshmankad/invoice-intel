@@ -139,6 +139,34 @@ class SampleRedactorTest {
   }
 
   @Test
+  void longIdentifier_sharingOnlyDigitsWithTheSeller_isHidden() throws IOException {
+    TextLayer similar =
+        Layouts.page(
+            line(40, 60, "Sold By: Example Traders 411001"),
+            line(40, 300, "Reference abcd411001efgh"));
+    var sample = redactor.redact(id(), similar, List.of(), grey());
+
+    Word last = similar.pages().getFirst().words().getLast();
+    assertThat(
+            render(sample).getRGB((int) (last.x() + last.w() / 2), (int) (last.y() + last.h() / 2)))
+        .isEqualTo(BLACK);
+    assertThat(sample.hiddenValuesIn("abcd411001efgh")).containsExactly(PiiType.INVOICE_NUMBER);
+  }
+
+  @Test
+  void hiddenValuesIn_addressSharingOnlyDigitsWithTheSeller_isReported() {
+    TextLayer similar =
+        Layouts.page(
+            line(40, 60, "Sold By: Example Traders 411001"), line(40, 300, "Plot-411001 Widget"));
+    int at = PageText.of(similar.pages().getFirst()).text().indexOf("Plot");
+    var address = new PiiSpan(1, at, at + "Plot-411001".length(), PiiType.ADDRESS, "label");
+
+    var sample = redactor.redact(id(), similar, List.of(address), grey());
+
+    assertThat(sample.hiddenValuesIn("Plot 411001")).containsExactly(PiiType.ADDRESS);
+  }
+
+  @Test
   void redact_missingPageImage_throws() {
     DocumentId id = id();
     assertThatThrownBy(() -> redactor.redact(id, layer, List.of(), Map.of()))

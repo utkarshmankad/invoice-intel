@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Redacts a document for the public sample set (UC6, architecture.md §6.10, ADR-42). It is stricter
@@ -98,7 +99,7 @@ public final class SampleRedactor {
       values.add(new Value(span.type(), String.join(" ", words)));
     }
 
-    var seller = LeakChecker.Haystack.of(sellerText(texts, ctx));
+    var seller = SellerText.of(sellerText(texts, ctx));
     var pages = new ArrayList<byte[]>();
     for (TextPage page : layer.pages()) {
       byte[] image = pageImages.get(page.pageNo());
@@ -112,8 +113,7 @@ public final class SampleRedactor {
     return new Sample(redactedPdf.build(pages), values, seller);
   }
 
-  private static List<PiiSpan> longIdentifiers(
-      PageText text, TextPage page, LeakChecker.Haystack seller) {
+  private static List<PiiSpan> longIdentifiers(PageText text, TextPage page, SellerText seller) {
     var spans = new ArrayList<PiiSpan>();
     List<Word> words = page.words();
     for (int i = 0; i < words.size(); i++) {
@@ -127,12 +127,12 @@ public final class SampleRedactor {
   }
 
   /** Whether {@code text} holds a long identifier that isn't one of the seller's (its GSTIN). */
-  private static boolean hasLongIdentifier(String text, LeakChecker.Haystack seller) {
+  private static boolean hasLongIdentifier(String text, SellerText seller) {
     return LONG_RUN
         .matcher(text)
         .results()
         .map(MatchResult::group)
-        .anyMatch(run -> isLongIdentifier(run) && !seller.contains(run));
+        .anyMatch(run -> isLongIdentifier(run) && !seller.hasRun(run));
   }
 
   static boolean isLongIdentifier(String word) {
@@ -152,6 +152,30 @@ public final class SampleRedactor {
     return seller.toString();
   }
 
+  /**
+   * What the seller's details hold, matched exactly: this decides what may stay readable, so the
+   * leak check's looser matching (digits only, words run together) would let buyer data through.
+   *
+   * @param words the canonical words with a space on both sides
+   * @param runs every long run, as printed
+   */
+  private record SellerText(String words, Set<String> runs) {
+
+    static SellerText of(String text) {
+      return new SellerText(
+          " " + LeakChecker.canonical(text) + " ",
+          LONG_RUN.matcher(text).results().map(MatchResult::group).collect(Collectors.toSet()));
+    }
+
+    boolean hasWords(String value) {
+      return words.contains(" " + LeakChecker.canonical(value) + " ");
+    }
+
+    boolean hasRun(String run) {
+      return runs.contains(run);
+    }
+  }
+
   /** A hidden value; {@link #toString()} leaves it out (PII-8). */
   private record Value(PiiType type, String text) {
     @Override
@@ -165,9 +189,9 @@ public final class SampleRedactor {
 
     private final byte[] pdf;
     private final Set<Value> hidden;
-    private final LeakChecker.Haystack seller;
+    private final SellerText seller;
 
-    private Sample(byte[] pdf, Set<Value> hidden, LeakChecker.Haystack seller) {
+    private Sample(byte[] pdf, Set<Value> hidden, SellerText seller) {
       this.pdf = pdf;
       this.hidden = Set.copyOf(hidden);
       this.seller = seller;
@@ -187,7 +211,7 @@ public final class SampleRedactor {
       Set<PiiType> types = EnumSet.noneOf(PiiType.class);
       for (Value value : hidden) {
         if (haystack.contains(value.text())
-            && !(SHAREABLE.contains(value.type()) && seller.contains(value.text()))) {
+            && !(SHAREABLE.contains(value.type()) && seller.hasWords(value.text()))) {
           types.add(value.type());
         }
       }
