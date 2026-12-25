@@ -1,0 +1,176 @@
+package dev.invoiceintel.pii;
+
+import static dev.invoiceintel.pii.Layouts.line;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.invoiceintel.common.DocumentId;
+import dev.invoiceintel.text.PageRenderer;
+import dev.invoiceintel.text.PdfTextExtractor;
+import dev.invoiceintel.text.TextLayer;
+import dev.invoiceintel.text.TextPage;
+import dev.invoiceintel.text.Word;
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class SampleRedactorTest {
+
+  private static final int DPI = 72;
+  private static final int GREY = new Color(120, 120, 120).getRGB();
+  private static final int BLACK = Color.BLACK.getRGB();
+  private static final int WHITE = Color.WHITE.getRGB();
+
+  private final TextLayer layer =
+      Layouts.page(
+          line(40, 60, "Sold By: Example Traders Pune"),
+          line(40, 200, "Meera Samplewala Pune"),
+          line(40, 240, "Reference 1a2b3c4d5e6f7a8b9c0d Widget"));
+
+  /** Finds nothing, so only labels and the sample's own rules hide anything. */
+  private final SampleRedactor redactor = new SampleRedactor((l, ctx) -> List.of(), DPI);
+
+  @Test
+  void redact_labelledValue_isBlackAndOtherWordsKeepTheirPixels() throws IOException {
+    BufferedImage page = render(redactor.redact(id(), layer, List.of(label("Meera")), grey()));
+
+    assertThat(pixel(page, "Meera")).isEqualTo(BLACK);
+    assertThat(pixel(page, "Widget")).isEqualTo(GREY);
+  }
+
+  @Test
+  void redact_areaWithoutWords_isBlank() throws IOException {
+    // The whole source page is grey, as if a QR code or signature filled it.
+    BufferedImage page = render(redactor.redact(id(), layer, List.of(label("Meera")), grey()));
+
+    assertThat(page.getRGB(400, 500)).isEqualTo(WHITE);
+    assertThat(page.getRGB(10, 10)).isEqualTo(WHITE);
+  }
+
+  @Test
+  void redact_longIdentifier_isBlackWithoutALabel() throws IOException {
+    BufferedImage page = render(redactor.redact(id(), layer, List.of(), grey()));
+
+    assertThat(pixel(page, "1a2b3c4d5e6f7a8b9c0d")).isEqualTo(BLACK);
+    assertThat(pixel(page, "Meera")).isEqualTo(GREY);
+  }
+
+  @Test
+  void redact_detectedValue_isBlack() throws IOException {
+    var detecting = new SampleRedactor((l, ctx) -> List.of(label("Samplewala")), DPI);
+
+    BufferedImage page = render(detecting.redact(id(), layer, List.of(), grey()));
+
+    assertThat(pixel(page, "Samplewala")).isEqualTo(BLACK);
+  }
+
+  @Test
+  void redact_labelInsideSellerData_isStillBlack() throws IOException {
+    assertThat(DocumentContext.of(id(), layer).isSellerData(label("Traders"))).isTrue();
+
+    BufferedImage page = render(redactor.redact(id(), layer, List.of(label("Traders")), grey()));
+
+    assertThat(pixel(page, "Traders")).isEqualTo(BLACK);
+  }
+
+  @Test
+  void redact_pdf_hasNoTextLayer() {
+    byte[] pdf = redactor.redact(id(), layer, List.of(), grey()).pdf();
+
+    assertThat(new PdfTextExtractor().extract(pdf).pages())
+        .singleElement()
+        .satisfies(page -> assertThat(page.words()).isEmpty());
+  }
+
+  @Test
+  void hiddenValuesIn_hiddenNameInText_isReportedByType() {
+    var sample = redactor.redact(id(), layer, List.of(label("Meera"), label("Samplewala")), grey());
+
+    assertThat(sample.hiddenValuesIn("Gift for MEERA")).containsExactly(PiiType.PERSON);
+    assertThat(sample.hiddenValuesIn("Widget")).isEmpty();
+    assertThat(sample.toString()).doesNotContain("Meera");
+  }
+
+  @Test
+  void hiddenValuesIn_placeAlsoInSellerData_isNoLeak() {
+    PageText text = PageText.of(layer.pages().getFirst());
+    int at = text.text().lastIndexOf("Pune");
+    var place = new PiiSpan(1, at, at + 4, PiiType.ADDRESS, "label");
+
+    var sample = redactor.redact(id(), layer, List.of(place), grey());
+
+    assertThat(sample.hiddenValuesIn("Example Traders, Pune")).isEmpty();
+  }
+
+  @Test
+  void redact_missingPageImage_throws() {
+    DocumentId id = id();
+    assertThatThrownBy(() -> redactor.redact(id, layer, List.of(), Map.of()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("no image for page 1");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "1a2b3c4d5e6f7a8b9c0d, true",
+    "ID:123456789012, true",
+    "B07XYZ1234, false",
+    "Uncharacteristically, false",
+    "85176290, false",
+    "'1,23,456.00', false"
+  })
+  void isLongIdentifier_byLengthAndDigits(String word, boolean expected) {
+    assertThat(SampleRedactor.isLongIdentifier(word)).isEqualTo(expected);
+  }
+
+  private PiiSpan label(String value) {
+    int at = PageText.of(layer.pages().getFirst()).text().indexOf(value);
+    return new PiiSpan(1, at, at + value.length(), PiiType.PERSON, "label");
+  }
+
+  private static DocumentId id() {
+    return DocumentId.random();
+  }
+
+  private Map<Integer, byte[]> grey() {
+    TextPage page = layer.pages().getFirst();
+    var image =
+        new BufferedImage((int) page.width(), (int) page.height(), BufferedImage.TYPE_INT_RGB);
+    var graphics = image.createGraphics();
+    graphics.setColor(new Color(GREY));
+    graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
+    graphics.dispose();
+    var out = new ByteArrayOutputStream();
+    try {
+      ImageIO.write(image, "png", out);
+    } catch (IOException e) {
+      throw new IllegalStateException(e);
+    }
+    return Map.of(1, out.toByteArray());
+  }
+
+  private static BufferedImage render(SampleRedactor.Sample sample) throws IOException {
+    var png = new AtomicReference<byte[]>();
+    new PageRenderer(DPI).render(sample.pdf(), (bytes, pageNo) -> png.set(bytes));
+    return ImageIO.read(new ByteArrayInputStream(png.get()));
+  }
+
+  /** The colour in the middle of the first word that is {@code text}. */
+  private int pixel(BufferedImage image, String text) {
+    Word word =
+        layer.pages().getFirst().words().stream()
+            .filter(w -> w.text().equals(text))
+            .findFirst()
+            .orElseThrow();
+    return image.getRGB((int) (word.x() + word.w() / 2), (int) (word.y() + word.h() / 2));
+  }
+}

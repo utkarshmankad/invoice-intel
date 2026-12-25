@@ -3,6 +3,8 @@ package dev.invoiceintel.pii;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -37,13 +39,21 @@ public final class RedactedPdf {
    */
   public byte[] build(RedactedContent content) {
     Objects.requireNonNull(content, "content");
+    var images = new ArrayList<byte[]>();
+    for (RedactedContent.Page page : content.pages()) {
+      images.add(
+          page.image()
+              .orElseThrow(
+                  () -> new IllegalArgumentException("page " + page.pageNo() + " has no image")));
+    }
+    return build(images);
+  }
+
+  /** A PDF of already masked page images, one page each, in order. */
+  byte[] build(List<byte[]> maskedPages) {
     try (PDDocument document = new PDDocument();
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-      for (RedactedContent.Page page : content.pages()) {
-        byte[] png =
-            page.image()
-                .orElseThrow(
-                    () -> new IllegalArgumentException("page " + page.pageNo() + " has no image"));
+      for (byte[] png : maskedPages) {
         PDImageXObject image = PDImageXObject.createFromByteArray(document, png, null);
         float width = image.getWidth() * 72f / dpi;
         float height = image.getHeight() * 72f / dpi;

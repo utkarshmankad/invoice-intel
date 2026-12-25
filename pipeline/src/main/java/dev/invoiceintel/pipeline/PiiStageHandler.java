@@ -15,16 +15,9 @@ import dev.invoiceintel.pii.RedactionStore;
 import dev.invoiceintel.pii.SpanMerger;
 import dev.invoiceintel.pii.TextRedactor;
 import dev.invoiceintel.pii.TokenGenerator;
-import dev.invoiceintel.pipeline.internal.PiiStageRepository;
-import dev.invoiceintel.storage.BlobKey;
 import dev.invoiceintel.storage.BlobStore;
-import dev.invoiceintel.text.ImagePreprocessor;
-import dev.invoiceintel.text.TextExtractionException;
 import dev.invoiceintel.text.TextLayer;
 import dev.invoiceintel.text.TextLayerStore;
-import dev.invoiceintel.text.TextPage;
-import dev.invoiceintel.text.TextSource;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -70,8 +63,7 @@ public final class PiiStageHandler implements StageHandler {
     }
   }
 
-  private final BlobStore blobStore;
-  private final PiiStageRepository documents;
+  private final MeasuredPageImages pageImages;
   private final TextLayerStore layers;
   private final PiiDetectors detectors;
   private final SpanMerger merger = new SpanMerger();
@@ -82,7 +74,6 @@ public final class PiiStageHandler implements StageHandler {
   private final RedactionStore store;
   private final RedactionMode mode;
   private final InvoiceMetrics metrics;
-  private volatile ImagePreprocessor preprocessor;
 
   public PiiStageHandler(
       BlobStore blobStore,
@@ -94,8 +85,7 @@ public final class PiiStageHandler implements StageHandler {
       Settings settings,
       InvoiceMetrics metrics) {
     this.metrics = Objects.requireNonNull(metrics, "metrics");
-    this.blobStore = Objects.requireNonNull(blobStore, "blobStore");
-    this.documents = new PiiStageRepository(jdbc);
+    this.pageImages = new MeasuredPageImages(blobStore, jdbc);
     this.layers = new TextLayerStore(jdbc);
     this.detectors = Objects.requireNonNull(detectors, "detectors");
     this.textRedactor = new TextRedactor(tokens, vault);
@@ -113,7 +103,7 @@ public final class PiiStageHandler implements StageHandler {
   public void run(DocumentId documentId, int runNo) {
     TextLayer layer =
         layers.latest(documentId).orElseThrow(() -> new StageFailedException(TEXT_LAYER_MISSING));
-    Map<Integer, byte[]> images = pageImages(documentId, layer);
+    Map<Integer, byte[]> images = pageImages.of(documentId, layer);
     try {
       DocumentContext ctx = DocumentContext.of(documentId, layer);
       List<PiiSpan> found = merger.merge(layer, detectors.detect(layer, ctx), ctx.sellerRanges());
@@ -151,44 +141,5 @@ public final class PiiStageHandler implements StageHandler {
             count.run();
           }
         });
-  }
-
-  /** The image each page's word boxes were measured on, by page number. */
-  private Map<Integer, byte[]> pageImages(DocumentId documentId, TextLayer layer) {
-    Map<Integer, BlobKey> keys = documents.pageImages(documentId);
-    Map<Integer, byte[]> images = new HashMap<>();
-    for (TextPage page : layer.pages()) {
-      BlobKey key = keys.get(page.pageNo());
-      if (key == null) {
-        throw new StageFailedException(PAGE_IMAGE_MISSING);
-      }
-      byte[] stored =
-          blobStore.get(key).orElseThrow(() -> new StageFailedException(PAGE_IMAGE_MISSING));
-      images.put(page.pageNo(), page.source() == TextSource.OCR ? preprocess(stored) : stored);
-    }
-    return images;
-  }
-
-  private byte[] preprocess(byte[] stored) {
-    try {
-      return preprocessor().preprocess(stored).png();
-    } catch (TextExtractionException e) {
-      throw new StageFailedException(REDACTION_FAILED);
-    }
-  }
-
-  // OpenCV's native library loads on first use, so digital PDFs never need it.
-  private ImagePreprocessor preprocessor() {
-    ImagePreprocessor current = preprocessor;
-    if (current == null) {
-      synchronized (this) {
-        current = preprocessor;
-        if (current == null) {
-          current = new ImagePreprocessor();
-          preprocessor = current;
-        }
-      }
-    }
-    return current;
   }
 }

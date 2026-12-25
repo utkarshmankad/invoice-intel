@@ -7,7 +7,7 @@ fail=0
 tracked="$(git ls-files)"
 
 # 1. Private data folders must never be tracked.
-private="$(grep -E '^data/(raw|order-history|labels|vault)/' <<<"$tracked" || true)"
+private="$(grep -E '^data/(raw|order-history|labels|vault|eval-results|samples-review)/' <<<"$tracked" || true)"
 if [[ -n "$private" ]]; then
   echo "::error::Files from private data folders are tracked:"
   echo "$private"
@@ -29,6 +29,14 @@ stray="$(grep -iE "$doc_ext" <<<"$tracked" | grep -vE "$allowed" || true)"
 if [[ -n "$stray" ]]; then
   echo "::error::Document or export files outside allowed folders (fixtures, samples-redacted, docs/images, perf resources):"
   echo "$stray"
+  fail=1
+fi
+
+# The sample export's report names the originals (architecture.md §6.10); only samples are published.
+report="$(grep -E '^data/samples-redacted/.*REPORT' <<<"$tracked" || true)"
+if [[ -n "$report" ]]; then
+  echo "::error::The sample export report is tracked:"
+  echo "$report"
   fail=1
 fi
 
