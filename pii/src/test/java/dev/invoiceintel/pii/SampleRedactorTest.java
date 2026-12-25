@@ -112,6 +112,33 @@ class SampleRedactorTest {
   }
 
   @Test
+  void hiddenValuesIn_longIdentifier_isReportedEvenInsideAWord() {
+    var sample = redactor.redact(id(), layer, List.of(), grey());
+
+    assertThat(sample.hiddenValuesIn("Widget (1a2b3c4d5e6f7a8b9c0d)"))
+        .containsExactly(PiiType.INVOICE_NUMBER);
+    // Hidden wherever it is printed, so it isn't published from the label alone either.
+    assertThat(sample.hiddenValuesIn("Ref:998877665544")).containsExactly(PiiType.INVOICE_NUMBER);
+    assertThat(sample.hiddenValuesIn("INVOICE_NUMBER_ABCD2345")).isEmpty();
+  }
+
+  @Test
+  void longIdentifier_alsoInSellerData_staysReadable() throws IOException {
+    TextLayer repeated =
+        Layouts.page(
+            line(40, 60, "Sold By: Example Traders"),
+            line(40, 72, "GSTIN: 27ABCDE1234F1Z5"),
+            line(40, 300, "Repeated 27ABCDE1234F1Z5"));
+    var sample = redactor.redact(id(), repeated, List.of(), grey());
+
+    Word last = repeated.pages().getFirst().words().getLast();
+    assertThat(
+            render(sample).getRGB((int) (last.x() + last.w() / 2), (int) (last.y() + last.h() / 2)))
+        .isEqualTo(GREY);
+    assertThat(sample.hiddenValuesIn("27ABCDE1234F1Z5")).isEmpty();
+  }
+
+  @Test
   void redact_missingPageImage_throws() {
     DocumentId id = id();
     assertThatThrownBy(() -> redactor.redact(id, layer, List.of(), Map.of()))

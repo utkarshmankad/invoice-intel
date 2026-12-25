@@ -1168,7 +1168,7 @@ export prepares them; only the owner publishes, after opening every file.
 - **Fresh redaction:** `pii.SampleRedactor` runs detection, merging and the copy search again on the
   stored text layer and page images, so rows of an older PII run don't matter. It also hides all
   hand-labelled PII, even inside seller data, and unbroken runs of 12 or more letters and digits
-  with at least 6 digits outside seller data (IRN, payment and tracking IDs).
+  with at least 6 digits that the seller's details don't hold (IRN, payment and tracking IDs).
 - **Words only:** `ImageRedactor.keepWords` starts from a white page and copies the pixels of the
   readable words of the text layer. QR codes, barcodes, signatures, logos, table lines and
   unrecognized text are never copied, because the span boxes of §6.3 can't mask them. The PDF is
@@ -1179,7 +1179,7 @@ export prepares them; only the owner publishes, after opening every file.
 - **Refusals:** no files are written for a document that isn't in the database
   (`NOT_IN_DATABASE`), whose labelled PII isn't in the page text (`LABELLED_PII_NOT_FOUND`), that
   can't be redacted (`REDACTION_FAILED`), or whose JSON contains a value hidden in the PDF
-  (`PII_IN_FIELDS`; compared as in the leak check, §6.3, with its exemption for seller names and
+  or any such long ID (`PII_IN_FIELDS`; compared as in the leak check, §6.3, with its exemption for seller names and
   places).
 - `REPORT.txt` maps samples to the SHA-256 of their originals and lists the refusals by reason,
   field path and PII type, never by value. It isn't published; `pii-guard.sh` rejects it.

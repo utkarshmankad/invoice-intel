@@ -87,6 +87,11 @@ public final class SampleExportRun {
     }
     // Every label is read before anything is written, so a malformed one leaves no partial set.
     List<Label> read = files.stream().map(this::read).toList();
+    try {
+      Files.createDirectories(output);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
     var report = new StringBuilder("sample\toriginal SHA-256\tresult\n");
     int written = 0;
     int refused = 0;
@@ -212,7 +217,6 @@ public final class SampleExportRun {
 
   private static void write(Path file, byte[] content) {
     try {
-      Files.createDirectories(file.toAbsolutePath().getParent());
       Files.write(file, content);
     } catch (IOException e) {
       throw new UncheckedIOException(e);

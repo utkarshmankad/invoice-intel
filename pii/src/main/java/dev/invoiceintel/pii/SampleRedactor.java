@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
 /**
@@ -22,8 +23,8 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *   <li>Hand-labelled PII is hidden as well as detected PII, also inside seller data.
- *   <li>Long identifiers (invoice reference numbers, payment and tracking IDs) are hidden outside
- *       seller data, whatever their type.
+ *   <li>Long identifiers (invoice reference numbers, payment and tracking IDs) are hidden unless
+ *       the seller's details hold them too, whatever their type.
  *   <li>Pages keep recognized words only ({@link ImageRedactor#keepWords}): QR codes, barcodes,
  *       signatures and text the text layer doesn't know are left out.
  * </ul>
@@ -97,33 +98,41 @@ public final class SampleRedactor {
       values.add(new Value(span.type(), String.join(" ", words)));
     }
 
+    var seller = LeakChecker.Haystack.of(sellerText(texts, ctx));
     var pages = new ArrayList<byte[]>();
     for (TextPage page : layer.pages()) {
       byte[] image = pageImages.get(page.pageNo());
       if (image == null) {
         throw new IllegalArgumentException("no image for page " + page.pageNo());
       }
-      var spans = new ArrayList<PiiSpan>(longIdentifiers(texts.get(page.pageNo()), page, ctx));
+      var spans = new ArrayList<PiiSpan>(longIdentifiers(texts.get(page.pageNo()), page, seller));
       hidden.stream().filter(span -> span.pageNo() == page.pageNo()).forEach(spans::add);
       pages.add(imageRedactor.keepWords(page, spans, image));
     }
-    return new Sample(redactedPdf.build(pages), values, sellerText(texts, ctx));
+    return new Sample(redactedPdf.build(pages), values, seller);
   }
 
-  private static List<PiiSpan> longIdentifiers(PageText text, TextPage page, DocumentContext ctx) {
+  private static List<PiiSpan> longIdentifiers(
+      PageText text, TextPage page, LeakChecker.Haystack seller) {
     var spans = new ArrayList<PiiSpan>();
     List<Word> words = page.words();
     for (int i = 0; i < words.size(); i++) {
-      if (!isLongIdentifier(words.get(i).text())) {
-        continue;
-      }
-      var span =
-          new PiiSpan(page.pageNo(), text.wordStart(i), text.wordEnd(i), ID_TYPE, "sample:long-id");
-      if (!ctx.isSellerData(span)) {
-        spans.add(span);
+      if (hasLongIdentifier(words.get(i).text(), seller)) {
+        spans.add(
+            new PiiSpan(
+                page.pageNo(), text.wordStart(i), text.wordEnd(i), ID_TYPE, "sample:long-id"));
       }
     }
     return spans;
+  }
+
+  /** Whether {@code text} holds a long identifier that isn't one of the seller's (its GSTIN). */
+  private static boolean hasLongIdentifier(String text, LeakChecker.Haystack seller) {
+    return LONG_RUN
+        .matcher(text)
+        .results()
+        .map(MatchResult::group)
+        .anyMatch(run -> isLongIdentifier(run) && !seller.contains(run));
   }
 
   static boolean isLongIdentifier(String word) {
@@ -158,10 +167,10 @@ public final class SampleRedactor {
     private final Set<Value> hidden;
     private final LeakChecker.Haystack seller;
 
-    private Sample(byte[] pdf, Set<Value> hidden, String sellerText) {
+    private Sample(byte[] pdf, Set<Value> hidden, LeakChecker.Haystack seller) {
       this.pdf = pdf;
       this.hidden = Set.copyOf(hidden);
-      this.seller = LeakChecker.Haystack.of(sellerText);
+      this.seller = seller;
     }
 
     public byte[] pdf() {
@@ -170,7 +179,8 @@ public final class SampleRedactor {
 
     /**
      * The types of hidden values that {@code text} contains, compared as in the leak check (PII-6).
-     * As there, a name or place that is also in the seller's details doesn't count (ADR-36).
+     * As there, a name or place that is also in the seller's details doesn't count (ADR-36). A long
+     * identifier counts whether or not it is on a page.
      */
     public Set<PiiType> hiddenValuesIn(String text) {
       var haystack = LeakChecker.Haystack.of(text);
@@ -180,6 +190,9 @@ public final class SampleRedactor {
             && !(SHAREABLE.contains(value.type()) && seller.contains(value.text()))) {
           types.add(value.type());
         }
+      }
+      if (hasLongIdentifier(text, seller)) {
+        types.add(ID_TYPE);
       }
       return types;
     }
