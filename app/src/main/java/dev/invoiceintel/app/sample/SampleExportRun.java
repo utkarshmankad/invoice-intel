@@ -44,7 +44,8 @@ public final class SampleExportRun {
   /** Written into every sample. */
   static final String NOTES =
       "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and"
-          + " originalInvoiceRef are tokens and are blacked out in the PDF.";
+          + " originalInvoiceRef are tokens and are blacked out in the PDF. [REDACTED] in a"
+          + " description or a seller's tax ID stands for words blacked out there.";
 
   private static final Logger log = LoggerFactory.getLogger(SampleExportRun.class);
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -102,8 +103,14 @@ public final class SampleExportRun {
         written++;
         String name = "sample-%02d".formatted(written);
         write(output.resolve(name + ".pdf"), result.pdf());
-        write(output.resolve(name + ".json"), expected(label, result.pdf()));
-        report.append(name).append('\t').append(label.sha256()).append("\twritten\n");
+        write(output.resolve(name + ".json"), expected(label, result));
+        report
+            .append(name)
+            .append('\t')
+            .append(label.sha256())
+            .append("\twritten")
+            .append(result.masked().isEmpty() ? "" : ", masked " + result.detail())
+            .append('\n');
       } else {
         refused++;
         report
@@ -120,13 +127,26 @@ public final class SampleExportRun {
     return new Summary(written, refused);
   }
 
-  private static byte[] expected(Label label, byte[] pdf) {
+  private static byte[] expected(Label label, SampleExporter.Result result) {
     ObjectNode json = JSON.createObjectNode();
     json.put("version", 1);
-    json.put("sha256", sha256(pdf));
+    json.put("sha256", sha256(result.pdf()));
     json.put("synthetic", label.synthetic());
     json.put("pseudonymized", true);
     json.put("notes", NOTES);
+    JsonNode items = label.fields().path("lineItems");
+    for (int i = 0; i < items.size(); i++) {
+      String text = result.masked().get("lineItems[" + i + "].description");
+      if (text != null && items.get(i) instanceof ObjectNode item) {
+        item.put("description", text);
+      }
+    }
+    for (String name : List.of("sellerPan", "sellerGstin")) {
+      String text = result.masked().get(name);
+      if (text != null) {
+        label.fields().put(name, text);
+      }
+    }
     json.set("fields", label.fields());
     json.putArray("piiSpans");
     return JSON.writerWithDefaultPrettyPrinter().writeValueAsBytes(json);

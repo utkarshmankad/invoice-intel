@@ -1,0 +1,68 @@
+{
+  "version" : 1,
+  "sha256" : "d8943d844207cb3e5352bbb6a45b0e80e9deabe6e097f56fa4747a69db8c71fd",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF. [REDACTED] in a description stands for words blacked out there.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_BJ3CLHRA",
+    "invoiceDate" : "2018-02-28",
+    "orderNumber" : "ORDER_NUMBER_AZAECJD4",
+    "orderDate" : "2018-02-28",
+    "sellerName" : "NARMADA INFRA ENERGY PRIVATE LIMITED",
+    "sellerGstin" : "29AAFCN5639N1ZQ",
+    "sellerPan" : "AAFCN5639N",
+    "sellerAddress" : "Delhivery FC,Budhigere Cross,Plot No 128,Mandur Village, Bangalore, Karnataka, 560049 IN",
+    "placeOfSupply" : null,
+    "placeOfDelivery" : null,
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "5381.36",
+    "totalTax" : "968.64",
+    "grandTotal" : "6350.00",
+    "amountInWords" : "Six Thousand Three Hundred And Fifty only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Saregama Carvaan SC02 Portable Digital Music Player [REDACTED] Wood Brown) | B075YP6Y69 ( FBA65953 )",
+      "hsnSac" : "8527",
+      "unitPrice" : "5355.94",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "5355.94",
+      "taxLines" : [ {
+        "type" : "CGST",
+        "rate" : "9",
+        "amount" : "482.03"
+      }, {
+        "type" : "SGST",
+        "rate" : "9",
+        "amount" : "482.03"
+      } ],
+      "lineTotal" : "6320.00"
+    }, {
+      "lineNo" : 2,
+      "chargeType" : "OTHER",
+      "description" : "Gift Wrap Charges",
+      "hsnSac" : null,
+      "unitPrice" : "25.42",
+      "quantity" : null,
+      "discount" : null,
+      "netAmount" : "25.42",
+      "taxLines" : [ {
+        "type" : "CGST",
+        "rate" : "9",
+        "amount" : "2.29"
+      }, {
+        "type" : "SGST",
+        "rate" : "9",
+        "amount" : "2.29"
+      } ],
+      "lineTotal" : "30.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

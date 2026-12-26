@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "sha256" : "7a53fc76669136c5aa06c6fd8c6222d9e3f85d46e9f3d2a29a12e0d70aae8f94",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_MHTEU5KI",
+    "invoiceDate" : "2021-11-25",
+    "orderNumber" : "ORDER_NUMBER_HOGIZ2DU",
+    "orderDate" : "2021-11-25",
+    "sellerName" : "Audible Singapore Private Limited",
+    "sellerGstin" : "9918SGP29004OSL",
+    "sellerPan" : null,
+    "sellerAddress" : "One George Street, 09-01 Singapore, Singapore, 049145 SG",
+    "placeOfSupply" : null,
+    "placeOfDelivery" : null,
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "0.00",
+    "totalTax" : "0.00",
+    "grandTotal" : "0.00",
+    "amountInWords" : "Zero only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Atomic Habits (B07J1PK5Q7)",
+      "hsnSac" : "998432",
+      "unitPrice" : "752.54",
+      "quantity" : "1",
+      "discount" : "-752.54",
+      "netAmount" : "0.00",
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "18",
+        "amount" : "0.00"
+      } ],
+      "lineTotal" : "0.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

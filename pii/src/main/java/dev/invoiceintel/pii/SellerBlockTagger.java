@@ -14,13 +14,14 @@ import java.util.stream.Stream;
  * after a "Sold By", "Seller", "Supplier" or "Ship From" anchor in the anchor's column, up to the
  * next known label or a vertical gap, plus seller ID lines (PAN, GSTIN, VAT/TIN...) right below it
  * even after a gap. Also tagged (ADR-39): the centred company footer under "Registered Office" with
- * its contact lines, and the "For &lt;company&gt;" line above "Authorized Signatory". Seller name,
- * address and IDs are not PII (specs.md §6.1).
+ * its contact lines, and the "For &lt;company&gt;" line above "Authorized Signatory". So is a block
+ * without a label beside a buyer heading, if its first line is a company name. Seller name, address
+ * and IDs are not PII (specs.md §6.1).
  *
  * <p>A "Sold By" block ends where {@link BuyerDetails} start. The other kinds are weaker evidence,
  * so they count only when the document shows the buyer's name and the part doesn't hold any of
  * them. A footer or signature line must also start with the seller's name or a company name, and
- * "Ship From" lines with a phone number or email address never count.
+ * lines of a "Ship From" or unlabelled block with a phone number or email address never count.
  */
 public final class SellerBlockTagger {
 
@@ -66,11 +67,7 @@ public final class SellerBlockTagger {
     var parts = new ArrayList<Part>();
     for (PageLayout.Block block :
         layout.blocks(Labels.SHIP_FROM_ANCHORS, STOPS, List.of(), PageLayout.Alignment.LEFT)) {
-      var words = new ArrayList<Integer>(block.anchorWords());
-      block.lines().stream()
-          .filter(line -> !BuyerDetails.hasContact(layout.text(line)))
-          .forEach(words::addAll);
-      parts.add(new Part(words(block), words));
+      parts.add(new Part(words(block), wordsWithoutContacts(layout, block)));
     }
     for (PageLayout.Block block :
         layout.blocks(
@@ -82,12 +79,27 @@ public final class SellerBlockTagger {
         parts.add(new Part(words(block), words(block)));
       }
     }
+    for (PageLayout.Block block :
+        layout.blocksLeftOf(Labels.BUYER_ANCHORS, STOPS, Labels.SELLER_ID_LABELS)) {
+      if (COMPANY.matcher(layout.text(block.lines().getFirst())).find()) {
+        parts.add(new Part(words(block), wordsWithoutContacts(layout, block)));
+      }
+    }
     for (List<Integer> line : layout.linesCaptioned("For", Labels.SIGNATURE_LABELS)) {
       if (namesSeller(layout.text(line), sellers)) {
         parts.add(new Part(line, line));
       }
     }
     return parts;
+  }
+
+  /** The block without its lines that hold a phone number or email address. */
+  private static List<Integer> wordsWithoutContacts(PageLayout layout, PageLayout.Block block) {
+    var words = new ArrayList<Integer>(block.anchorWords());
+    block.lines().stream()
+        .filter(line -> !BuyerDetails.hasContact(layout.text(line)))
+        .forEach(words::addAll);
+    return words;
   }
 
   private static boolean namesSeller(String line, List<String> sellers) {

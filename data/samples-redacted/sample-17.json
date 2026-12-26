@@ -1,0 +1,53 @@
+{
+  "version" : 1,
+  "sha256" : "c243dca1e8771d84fe41735c918deab5beac19e8fcf4e4923574e788dbf9fdd4",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF. [REDACTED] in a description stands for words blacked out there.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_6UJ5NRJ3",
+    "invoiceDate" : "2017-08-18",
+    "orderNumber" : "ORDER_NUMBER_PAUB7STR",
+    "orderDate" : "2017-08-18",
+    "sellerName" : "Prakash eSolutions",
+    "sellerGstin" : null,
+    "sellerPan" : "AAFCP2920C",
+    "sellerAddress" : "No. 1/B, IndoSpace Logistics Park, Puduvoyal, Durainallur Village, Ponneri Taluk Thiruvalluvar, Tamil Nadu, 601206 IN",
+    "placeOfSupply" : null,
+    "placeOfDelivery" : null,
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "462.00",
+    "totalTax" : "0.00",
+    "grandTotal" : "462.00",
+    "amountInWords" : "Four Hundred And Sixty-two only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Design Patterns | [REDACTED] ( [REDACTED] )",
+      "hsnSac" : null,
+      "unitPrice" : "462.00",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "462.00",
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "0",
+        "amount" : "0.00"
+      }, {
+        "type" : "CGST",
+        "rate" : "0",
+        "amount" : "0.00"
+      }, {
+        "type" : "IGST",
+        "rate" : "0",
+        "amount" : "0.00"
+      } ],
+      "lineTotal" : "462.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

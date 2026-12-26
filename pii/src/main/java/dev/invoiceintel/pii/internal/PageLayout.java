@@ -179,6 +179,31 @@ public final class PageLayout {
     return lines;
   }
 
+  /**
+   * Blocks without a label that start left of one of {@code anchors}, on its row: that text and the
+   * lines below it, as in {@link #blocks}. Text that starts with one of {@code stops} starts none.
+   */
+  public List<Block> blocksLeftOf(List<String> anchors, List<String> stops, List<String> bridges) {
+    var blocks = new ArrayList<Block>();
+    for (int f = 0; f < fragments.size(); f++) {
+      Fragment first = fragments.get(f);
+      boolean besideAnchor =
+          fragments.stream()
+              .anyMatch(
+                  other ->
+                      other.row() == first.row()
+                          && other.left() > first.right()
+                          && Labels.prefixEnd(other.text(), anchors) >= 0);
+      if (besideAnchor && Labels.prefixEnd(first.text(), stops) < 0) {
+        var lines = new ArrayList<List<Integer>>();
+        lines.add(first.words());
+        lines.addAll(linesBelow(f, stops, bridges, Alignment.LEFT));
+        blocks.add(new Block(List.of(), lines));
+      }
+    }
+    return blocks;
+  }
+
   private List<List<Integer>> linesBelow(
       int f, List<String> stops, List<String> bridges, Alignment alignment) {
     Fragment anchor = fragments.get(f);

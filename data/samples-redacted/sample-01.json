@@ -1,0 +1,49 @@
+{
+  "version" : 1,
+  "sha256" : "4419f7ebe53f5fca39fe554e53a74d3e4069a2d311c541854324d166f64c38a6",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF. [REDACTED] in a description or a seller's tax ID stands for words blacked out there.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_AQQJ2OWQ",
+    "invoiceDate" : "2018-12-07",
+    "orderNumber" : "ORDER_NUMBER_GWRMPOA7",
+    "orderDate" : "2018-12-07",
+    "sellerName" : "Shopkooky",
+    "sellerGstin" : "[REDACTED]",
+    "sellerPan" : "[REDACTED]",
+    "sellerAddress" : "Anjaneya Infrastructure Project No.38 & 39, Soukya Road, Kacherakanahalli, Hoskote Taluka, Bangalore Rural District Bangalore, Karnataka, 560067 IN",
+    "placeOfSupply" : null,
+    "placeOfDelivery" : null,
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "370.48",
+    "totalTax" : "18.52",
+    "grandTotal" : "389.00",
+    "amountInWords" : "Three Hundred And Eighty-nine only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Shopkooky Cartoon Printed LED Night Lamps Perfect for Your Kids Room/Return Gift/Birthday Gifts Online - Pack of 3 | B0756H6W7X ( T&G_Shopkooky_LedLamps_3 )",
+      "hsnSac" : "85390000",
+      "unitPrice" : "370.48",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "370.48",
+      "taxLines" : [ {
+        "type" : "CGST",
+        "rate" : "2.5",
+        "amount" : "9.26"
+      }, {
+        "type" : "SGST",
+        "rate" : "2.5",
+        "amount" : "9.26"
+      } ],
+      "lineTotal" : "389.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}
