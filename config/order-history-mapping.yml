@@ -221,6 +221,6 @@ files:
       - name: "Third Party Display Price"
         target: null
       - name: "Transaction Amount"
-        target: null
+        target: item_total
       - name: "Unique Browser ID"
         target: null
