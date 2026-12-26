@@ -48,7 +48,9 @@ public final class SampleRedactor {
 
   /** A person's PAN has P as its fourth letter; a GSTIN is two digits, the PAN and three more. */
   private static final Pattern PERSONAL_TAX_ID =
-      Pattern.compile("(?i)(\\d{2})?[A-Z]{3}P[A-Z]\\d{4}[A-Z](?:[A-Z0-9]{3})?");
+      Pattern.compile("(?i)(\\d{2}(?=[A-Z0-9]{11}Z[A-Z0-9]))?([A-Z]{3}P[A-Z]\\d{4}[A-Z])");
+
+  private static final int GSTIN_SUFFIX = 3;
 
   /** A word no document has, so a value can't match across two seller ranges. */
   private static final String RANGE_BREAK = " zqxzq ";
@@ -107,19 +109,7 @@ public final class SampleRedactor {
       values.add(new Value(span.type(), String.join(" ", words)));
     }
 
-    for (TextPage page : layer.pages()) {
-      PageText text = texts.get(page.pageNo());
-      for (int i = 0; i < page.words().size(); i++) {
-        Matcher id = PERSONAL_TAX_ID.matcher(page.words().get(i).text());
-        while (id.find()) {
-          PiiType type = id.group(1) == null ? PiiType.PAN : PiiType.GSTIN;
-          values.add(new Value(type, id.group()));
-          hidden.add(
-              new PiiSpan(
-                  page.pageNo(), text.wordStart(i), text.wordEnd(i), type, "sample:personal-tax"));
-        }
-      }
-    }
+    texts.values().forEach(text -> addPersonalTaxIds(text, hidden, values));
 
     var seller = SellerText.of(sellerText(texts, ctx));
     var pages = new ArrayList<byte[]>();
@@ -133,6 +123,35 @@ public final class SampleRedactor {
       pages.add(imageRedactor.keepWords(page, spans, image));
     }
     return new Sample(redactedPdf.build(pages), values, seller);
+  }
+
+  /** Searches the page without its spaces and punctuation, which can split an ID. */
+  private static void addPersonalTaxIds(PageText text, List<PiiSpan> hidden, Set<Value> values) {
+    var compact = new StringBuilder();
+    var offsets = new ArrayList<Integer>();
+    for (int i = 0; i < text.text().length(); i++) {
+      if (Character.isLetterOrDigit(text.text().charAt(i))) {
+        compact.append(text.text().charAt(i));
+        offsets.add(i);
+      }
+    }
+    Matcher id = PERSONAL_TAX_ID.matcher(compact);
+    while (id.find()) {
+      // The PAN counts on its own too: digits before it may belong to the word in front.
+      values.add(new Value(PiiType.PAN, id.group(2)));
+      int end = id.end();
+      if (id.group(1) != null) {
+        end += GSTIN_SUFFIX;
+        values.add(new Value(PiiType.GSTIN, compact.substring(id.start(), end)));
+      }
+      hidden.add(
+          new PiiSpan(
+              text.pageNo(),
+              offsets.get(id.start()),
+              offsets.get(end - 1) + 1,
+              id.group(1) == null ? PiiType.PAN : PiiType.GSTIN,
+              "sample:personal-tax-id"));
+    }
   }
 
   private static List<PiiSpan> longIdentifiers(PageText text, TextPage page, SellerText seller) {

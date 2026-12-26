@@ -207,6 +207,18 @@ class SampleRedactorTest {
   }
 
   @Test
+  void redact_individualsTaxIdSplitAcrossWords_isHidden() throws IOException {
+    TextLayer seller = sellerWithIds("ABCPX 1234F", "27 ABCPX 1234F 1Z5");
+    var sample = redactor.redact(id(), seller, List.of(), grey());
+
+    assertThat(colourOf(sample, seller, "ABCPX")).isEqualTo(BLACK);
+    assertThat(colourOf(sample, seller, "1234F")).isEqualTo(BLACK);
+    assertThat(colourOf(sample, seller, "1Z5")).isEqualTo(BLACK);
+    assertThat(colourOf(sample, seller, "Traders")).isEqualTo(GREY);
+    assertThat(sample.hid("ABCPX" + "1234F")).isTrue();
+  }
+
+  @Test
   void redact_taxIdsOfACompanySeller_stayReadable() throws IOException {
     TextLayer seller = sellerWithIds("ABCCX" + "1234F", "27ABCCX1234F1Z5");
     var sample = redactor.redact(id(), seller, List.of(), grey());
