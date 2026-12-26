@@ -1,0 +1,49 @@
+{
+  "version" : 1,
+  "sha256" : "6b51296e7e8ccb58d45cb99c037ec6f0ef3ba3419bb9589d7a4619027fd4177f",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF. [REDACTED] in a description stands for words blacked out there.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_7JQNMCJV",
+    "invoiceDate" : "2026-03-20",
+    "orderNumber" : "ORDER_NUMBER_5LZCKBGC",
+    "orderDate" : "2026-03-20",
+    "sellerName" : "Yogi Kripa Online India Pvt Ltd",
+    "sellerGstin" : "29AAECH0939A1ZV",
+    "sellerPan" : "AAECH0939A",
+    "sellerAddress" : "Sy No. 524/1,2,3,4,6, 525/1,2,3,4,5,6, 526/3,4,5,6,527 of madivala village, and Sy no.51/1 of thatanahalli village, kasaba hobli, anekal taluk, Bangalore urban district Bangalore, Karnataka, 562107 IN",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : "KARNATAKA",
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : false,
+    "currency" : "INR",
+    "subtotal" : "1800.00",
+    "totalTax" : "90.00",
+    "grandTotal" : "1890.00",
+    "amountInWords" : "One Thousand Eight Hundred Ninety only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Sorgen Sports Compression Socks | 20-30 mm Hg | Running, Cycling, Marathon, Athletics & Indoor Training | Reduce Leg Cramps | Improve Performance & Support Recovery | Comfortable & Durable [REDACTED] | B0DVLNB71D ( TYSS0061 )",
+      "hsnSac" : "61159990",
+      "unitPrice" : "1800.00",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "1800.00",
+      "taxLines" : [ {
+        "type" : "CGST",
+        "rate" : "2.5",
+        "amount" : "45.00"
+      }, {
+        "type" : "SGST",
+        "rate" : "2.5",
+        "amount" : "45.00"
+      } ],
+      "lineTotal" : "1890.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}
