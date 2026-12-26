@@ -125,32 +125,52 @@ public final class SampleRedactor {
     return new Sample(redactedPdf.build(pages), values, seller);
   }
 
-  /** Searches the page without its spaces and punctuation, which can split an ID. */
   private static void addPersonalTaxIds(PageText text, List<PiiSpan> hidden, Set<Value> values) {
-    var compact = new StringBuilder();
-    var offsets = new ArrayList<Integer>();
-    for (int i = 0; i < text.text().length(); i++) {
-      if (Character.isLetterOrDigit(text.text().charAt(i))) {
-        compact.append(text.text().charAt(i));
-        offsets.add(i);
-      }
-    }
-    Matcher id = PERSONAL_TAX_ID.matcher(compact);
-    while (id.find()) {
+    for (TaxId id : TaxId.in(text.text())) {
       // The PAN counts on its own too: digits before it may belong to the word in front.
-      values.add(new Value(PiiType.PAN, id.group(2)));
-      int end = id.end();
-      if (id.group(1) != null) {
-        end += GSTIN_SUFFIX;
-        values.add(new Value(PiiType.GSTIN, compact.substring(id.start(), end)));
+      values.add(new Value(PiiType.PAN, id.pan()));
+      if (id.type() == PiiType.GSTIN) {
+        values.add(new Value(PiiType.GSTIN, id.value()));
       }
       hidden.add(
-          new PiiSpan(
-              text.pageNo(),
-              offsets.get(id.start()),
-              offsets.get(end - 1) + 1,
-              id.group(1) == null ? PiiType.PAN : PiiType.GSTIN,
-              "sample:personal-tax-id"));
+          new PiiSpan(text.pageNo(), id.start(), id.end(), id.type(), "sample:personal-tax-id"));
+    }
+  }
+
+  /**
+   * A person's PAN or GSTIN at {@code [start, end)} of a text, found without the text's spaces and
+   * punctuation, which can split it.
+   */
+  private record TaxId(PiiType type, String pan, String value, int start, int end) {
+
+    static List<TaxId> in(String text) {
+      var compact = new StringBuilder();
+      var offsets = new ArrayList<Integer>();
+      for (int i = 0; i < text.length(); i++) {
+        if (Character.isLetterOrDigit(text.charAt(i))) {
+          compact.append(text.charAt(i));
+          offsets.add(i);
+        }
+      }
+      var ids = new ArrayList<TaxId>();
+      Matcher id = PERSONAL_TAX_ID.matcher(compact);
+      while (id.find()) {
+        boolean gstin = id.group(1) != null;
+        int end = gstin ? id.end() + GSTIN_SUFFIX : id.end();
+        ids.add(
+            new TaxId(
+                gstin ? PiiType.GSTIN : PiiType.PAN,
+                id.group(2),
+                compact.substring(id.start(), end),
+                offsets.get(id.start()),
+                offsets.get(end - 1) + 1));
+      }
+      return ids;
+    }
+
+    @Override
+    public String toString() {
+      return "TaxId[type=" + type + "]";
     }
   }
 
@@ -178,7 +198,7 @@ public final class SampleRedactor {
 
   /** Whether {@code text} holds the PAN of a person, alone or in a GSTIN. */
   public static boolean isPersonalTaxId(String text) {
-    return PERSONAL_TAX_ID.matcher(text).find();
+    return !TaxId.in(text).isEmpty();
   }
 
   static boolean isLongIdentifier(String word) {
@@ -282,10 +302,16 @@ public final class SampleRedactor {
       }
       List<String> words = List.of(text.strip().split("\\s+"));
       var masked = new BitSet(words.size());
+      int offset = 0;
+      List<TaxId> taxIds = TaxId.in(String.join(" ", words));
       for (int i = 0; i < words.size(); i++) {
-        if (hasLongIdentifier(words.get(i), seller) || isPersonalTaxId(words.get(i))) {
+        int start = offset;
+        int end = start + words.get(i).length();
+        if (hasLongIdentifier(words.get(i), seller)
+            || taxIds.stream().anyMatch(id -> id.start() < end && id.end() > start)) {
           masked.set(i);
         }
+        offset = end + 1;
       }
       // Value by value: a short value inside a longer one must not end the search for the longer.
       for (Value value : hidden) {

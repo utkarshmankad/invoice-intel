@@ -219,6 +219,16 @@ class SampleRedactorTest {
   }
 
   @Test
+  void masked_individualsTaxIdSplitAcrossWords_isReplacedWhole() {
+    var sample = redactor.redact(id(), layer, List.of(), grey());
+
+    assertThat(sample.hiddenValuesIn("Fee ABCPX 1234F")).containsExactly(PiiType.PAN);
+    assertThat(sample.masked("Fee ABCPX 1234F paid")).contains("Fee [REDACTED] paid");
+    assertThat(sample.masked("Fee 27 ABCPX-1234F 1Z5 paid")).contains("Fee [REDACTED] paid");
+    assertThat(sample.hiddenValuesIn("Fee ABCCX 1234F")).isEmpty();
+  }
+
+  @Test
   void redact_taxIdsOfACompanySeller_stayReadable() throws IOException {
     TextLayer seller = sellerWithIds("ABCCX" + "1234F", "27ABCCX1234F1Z5");
     var sample = redactor.redact(id(), seller, List.of(), grey());
