@@ -2,6 +2,7 @@ package dev.invoiceintel.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.zaxxer.hikari.HikariDataSource;
 import dev.invoiceintel.app.config.InvoiceIntelProperties;
 import dev.invoiceintel.app.sample.SampleExportRun;
 import dev.invoiceintel.common.DocumentId;
@@ -54,6 +55,7 @@ class SampleExportIT {
   @Autowired PipelineService pipeline;
   @Autowired InvoiceIntelProperties properties;
   @Autowired JdbcClient jdbc;
+  @Autowired HikariDataSource connections;
 
   @TempDir Path labels;
   @TempDir Path parent;
@@ -97,6 +99,8 @@ class SampleExportIT {
     assertThat(seen).doesNotContain(safe.piiValues());
     // The export stores nothing.
     assertThat(spanCount()).isEqualTo(spans);
+    // A connection kept per document would use up the pool in a run of 20 documents.
+    assertThat(connections.getHikariPoolMXBean().getActiveConnections()).isZero();
   }
 
   private String process(SyntheticInvoice invoice) {

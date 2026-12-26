@@ -27,6 +27,8 @@ public final class PiiStageRepository {
             (rs, row) ->
                 new PageImage(
                     rs.getInt("page_no"), new BlobKey(rs.getString("bucket"), rs.getString("key"))))
+        // Not JdbcClient's stream(), which keeps its connection until someone closes it.
+        .list()
         .stream()
         .collect(Collectors.toMap(PageImage::pageNo, PageImage::key));
   }
