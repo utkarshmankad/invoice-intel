@@ -1,6 +1,7 @@
 package dev.invoiceintel.extract;
 
 import dev.invoiceintel.pii.RedactedContent;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -119,7 +120,11 @@ public final class SpringAiLlmGateway implements LlmGateway {
       if (parsed.value() != null) {
         return new LlmResult.Succeeded<>(parsed.value(), calls, responses);
       }
-      log.info("LLM output invalid");
+      // Which rule rejected the answer, as codes: the answer itself is never logged (PII-8).
+      log.atInfo()
+          .addKeyValue("attempt", attempt)
+          .addKeyValue("rejected", parsed.codes())
+          .log("LLM output invalid");
       String error = parsed.error();
       // The model only saw redacted content, so echoing its answer and the error back is safe.
       messages.add(new AssistantMessage(raw));
@@ -141,29 +146,45 @@ public final class SpringAiLlmGateway implements LlmGateway {
     return text == null ? "" : text;
   }
 
-  /** A valid value, or the error to send back for the repair retry. */
-  private record Parsed<T>(T value, String error) {}
+  /** A valid value, or the error to send back for the repair retry and its codes for the log. */
+  private record Parsed<T>(T value, String error, String codes) {}
+
+  /** The violated rules as {@code path:Constraint}, without values. */
+  static String codes(Set<? extends ConstraintViolation<?>> violations) {
+    return violations.stream()
+        .map(
+            v ->
+                v.getPropertyPath()
+                    + ":"
+                    + v.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName())
+        .sorted()
+        .collect(Collectors.joining(","));
+  }
 
   private <T> Parsed<T> parse(BeanOutputConverter<T> converter, String raw) {
     T value;
     try {
-      value = converter.convert(raw);
+      value = converter.convert(ModelAnswer.normalize(raw));
     } catch (RuntimeException e) {
-      return new Parsed<>(null, "not valid JSON for the schema: " + e.getMessage());
+      return new Parsed<>(
+          null,
+          "not valid JSON for the schema: " + e.getMessage(),
+          "JSON:" + e.getClass().getSimpleName());
     }
     if (value == null) {
-      return new Parsed<>(null, "empty response");
+      return new Parsed<>(null, "empty response", "EMPTY");
     }
     var violations = validator.validate(value);
     if (violations.isEmpty()) {
-      return new Parsed<>(value, null);
+      return new Parsed<>(value, null, null);
     }
     return new Parsed<>(
         null,
         violations.stream()
             .map(v -> v.getPropertyPath() + " " + v.getMessage())
             .sorted(Comparator.naturalOrder())
-            .collect(Collectors.joining("; ")));
+            .collect(Collectors.joining("; ")),
+        codes(violations));
   }
 
   private static LlmCall call(

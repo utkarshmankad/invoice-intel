@@ -13,10 +13,12 @@ import java.util.List;
  * {@code extraction.result} JSONB column (architecture.md §7). Values are pseudonymized: invoice
  * and order numbers are spec tokens (§6), never the real ones.
  *
- * <p>Bean Validation checks only what holds for every document class: required fields, confidence
- * range, at least one line. Rules that depend on the class or era ({@code sellerGstin} and {@code
- * placeOfSupply} on GST invoices, {@code originalInvoiceRef} on credit notes) and all arithmetic
- * belong to the validate module (VAL-*).
+ * <p>Bean Validation checks only what holds for every document: fields that are always printed,
+ * confidence range, at least one line. {@code subtotal}, {@code totalTax} and a line's {@code
+ * unitPrice}, {@code quantity} and {@code netAmount} are {@code null} when the invoice doesn't
+ * print them, which sends the document to review (ADR-47). Rules that depend on the class or era
+ * ({@code sellerGstin} and {@code placeOfSupply} on GST invoices, {@code originalInvoiceRef} on
+ * credit notes) and all arithmetic belong to the validate module (VAL-*).
  */
 public record InvoiceExtraction(
     @NotNull @Valid Field<DocumentClass> documentClass,
@@ -33,8 +35,8 @@ public record InvoiceExtraction(
     @NotNull @Valid Field<String> buyerState,
     @Valid Field<Boolean> reverseCharge,
     @NotNull @Valid Field<Currency> currency,
-    @NotNull @Valid Field<BigDecimal> subtotal,
-    @NotNull @Valid Field<BigDecimal> totalTax,
+    @Valid Field<BigDecimal> subtotal,
+    @Valid Field<BigDecimal> totalTax,
     @NotNull @Valid Field<BigDecimal> grandTotal,
     @Valid Field<String> amountInWords,
     @Valid Field<String> originalInvoiceRef,

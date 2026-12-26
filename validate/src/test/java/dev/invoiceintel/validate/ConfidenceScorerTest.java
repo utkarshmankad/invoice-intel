@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class ConfidenceScorerTest {
 
@@ -369,6 +371,36 @@ class ConfidenceScorerTest {
     assertThat(
             new ConfidenceScorer(BigDecimal.ONE).decide(uniform(1.0), List.of(), NO_HINT).outcome())
         .isEqualTo(DecisionOutcome.AUTO_APPROVED);
+  }
+
+  /** Spec §5: an invoice that doesn't print these amounts always goes to a person. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "subtotal",
+        "totalTax",
+        "lineItems[0].unitPrice",
+        "lineItems[0].quantity",
+        "lineItems[0].netAmount"
+      })
+  void decide_amountNotPrinted_needsReviewAndNamesIt(String path) {
+    InvoiceExtraction extraction = without(uniform(1.0), path);
+
+    // Even the lowest threshold there is can't approve it.
+    Decision decision =
+        new ConfidenceScorer(new BigDecimal("0.0001")).decide(extraction, List.of(), NO_HINT);
+
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.NEEDS_REVIEW);
+    assertThat(decision.reasons()).singleElement().asString().contains(path);
+  }
+
+  private static InvoiceExtraction without(InvoiceExtraction extraction, String path) {
+    var json = JsonMapper.builder().build();
+    var tree = (ObjectNode) json.valueToTree(extraction);
+    boolean onLine = path.startsWith("lineItems[0].");
+    var parent = onLine ? (ObjectNode) tree.get("lineItems").get(0) : tree;
+    parent.putNull(path.substring(path.lastIndexOf('.') + 1));
+    return json.treeToValue(tree, InvoiceExtraction.class);
   }
 
   @Test

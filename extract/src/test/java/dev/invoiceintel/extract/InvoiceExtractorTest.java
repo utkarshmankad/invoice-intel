@@ -31,6 +31,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The extractor with real provider clients from {@link LlmClients} against WireMock: the Anthropic
@@ -164,6 +165,28 @@ class InvoiceExtractorTest {
             .withHeader("x-api-key", equalTo("test-key-not-real"))
             .withRequestBody(containing("\"model\":\"example-cloud-1\""))
             .withRequestBody(containing("[p1:l1]")));
+  }
+
+  /** The model answers null for an amount the invoice doesn't print, as the prompt asks. */
+  @Test
+  void extract_amountNotPrinted_isAcceptedWithoutASecondCall() {
+    ObjectNode answer = (ObjectNode) JSON.readTree(extractionJson);
+    answer.putObject("subtotal").putNull("value").put("confidence", 0).put("source", "LLM");
+    wireMock.stubFor(
+        post(urlEqualTo("/v1/messages"))
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(anthropicResponse(answer.toString()))));
+
+    LlmResult<InvoiceExtraction> result =
+        extractor(properties("cloud", ExtractionStrategy.TEXT)).extract(content);
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            LlmResult.Succeeded.class,
+            succeeded -> assertThat(((InvoiceExtraction) succeeded.value()).subtotal()).isNull());
+    wireMock.verify(1, postRequestedFor(urlEqualTo("/v1/messages")));
   }
 
   @Test
