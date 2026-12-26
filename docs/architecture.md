@@ -1188,14 +1188,16 @@ export prepares them; only the owner publishes, after opening every file.
   built from these images (`RedactedPdf`), so it has no text layer.
 - **Expected JSON:** the label (§9.2) with `invoiceNumber`, `orderNumber` and `originalInvoiceRef`
   as tokens (spec §6.1), `pseudonymized: true`, no spans, no labeller notes, and the SHA-256 of the
-  redacted PDF. Labels exported from reviewed documents (REV-4) already hold tokens.
+  redacted PDF. Labels exported from reviewed documents (REV-4) already hold tokens. In a line
+  item's description, the only free text, words that hold a hidden value or a long ID become
+  `[REDACTED]`, as they are blacked out in the PDF; the result is checked again.
 - **Refusals:** no files are written for a document that isn't in the database
   (`NOT_IN_DATABASE`), whose labelled PII isn't in the page text (`LABELLED_PII_NOT_FOUND`), that
   can't be redacted (`REDACTION_FAILED`), or whose JSON contains a value hidden in the PDF
-  or any such long ID (`PII_IN_FIELDS`; compared as in the leak check, §6.3, with its exemption for seller names and
-  places).
-- `REPORT.txt` maps samples to the SHA-256 of their originals and lists the refusals by reason,
-  field path and PII type, never by value. It isn't published; `pii-guard.sh` rejects it.
+  or any such long ID in another field (`PII_IN_FIELDS`; compared as in the leak check, §6.3, with
+  its exemption for seller names and places).
+- `REPORT.txt` maps samples to the SHA-256 of their originals and lists refusals and masked
+  descriptions by reason, field path and PII type, never by value. It isn't published; `pii-guard.sh` rejects it.
 
 ---
 

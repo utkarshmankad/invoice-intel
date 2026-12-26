@@ -19,8 +19,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -39,20 +41,25 @@ public final class SampleExporter {
     LABELLED_PII_NOT_FOUND,
     /** A page image is missing or unreadable, or a span doesn't fit. */
     REDACTION_FAILED,
-    /** A published field contains a value that is hidden in the PDF. */
+    /** A published field other than a description contains a value that is hidden in the PDF. */
     PII_IN_FIELDS
   }
 
   /**
    * @param pdf the redacted PDF; null when refused
    * @param refusal null when published
-   * @param detail field paths and PII types of {@link Refusal#PII_IN_FIELDS}; never a value
+   * @param detail field paths and PII types of {@link Refusal#PII_IN_FIELDS}, or of the masked
+   *     texts; never a value
+   * @param masked the text to publish instead, by field path, where a line item's description held
+   *     a hidden value
    */
-  public record Result(byte[] pdf, Refusal refusal, List<String> detail) {
+  public record Result(
+      byte[] pdf, Refusal refusal, List<String> detail, Map<String, String> masked) {
 
     public Result {
       pdf = pdf == null ? null : pdf.clone();
       detail = List.copyOf(detail);
+      masked = Map.copyOf(masked);
     }
 
     @Override
@@ -61,9 +68,13 @@ public final class SampleExporter {
     }
 
     static Result refused(Refusal refusal, List<String> detail) {
-      return new Result(null, refusal, detail);
+      return new Result(null, refusal, detail, Map.of());
     }
   }
+
+  // The only free text. A hidden value in any other field means the label or the redaction is
+  // wrong.
+  private static final Pattern DESCRIPTION = Pattern.compile("lineItems\\[\\d+]\\.description");
 
   private final JdbcClient jdbc;
   private final TextLayerStore layers;
@@ -121,12 +132,23 @@ public final class SampleExporter {
       return Result.refused(Refusal.REDACTION_FAILED, List.of());
     }
     var leaks = new ArrayList<String>();
+    var maskedDetail = new ArrayList<String>();
+    var masked = new HashMap<String, String>();
     new TreeMap<>(fields)
         .forEach(
-            (path, text) ->
-                sample.hiddenValuesIn(text).forEach(type -> leaks.add(path + ": " + type)));
+            (path, text) -> {
+              Set<PiiType> types = sample.hiddenValuesIn(text);
+              if (types.isEmpty()) {
+                return;
+              }
+              Optional<String> safe =
+                  DESCRIPTION.matcher(path).matches() ? sample.masked(text) : Optional.empty();
+              safe.ifPresent(value -> masked.put(path, value));
+              List<String> detail = safe.isPresent() ? maskedDetail : leaks;
+              types.forEach(type -> detail.add(path + ": " + type));
+            });
     return leaks.isEmpty()
-        ? new Result(sample.pdf(), null, List.of())
+        ? new Result(sample.pdf(), null, maskedDetail, masked)
         : Result.refused(Refusal.PII_IN_FIELDS, leaks);
   }
 }

@@ -5,6 +5,7 @@ import dev.invoiceintel.text.TextLayer;
 import dev.invoiceintel.text.TextPage;
 import dev.invoiceintel.text.Word;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -12,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.regex.MatchResult;
@@ -187,6 +189,8 @@ public final class SampleRedactor {
   /** The redacted PDF, and a check of the text published beside it against what was hidden. */
   public static final class Sample {
 
+    static final String MASK = "[REDACTED]";
+
     private final byte[] pdf;
     private final Set<Value> hidden;
     private final SellerText seller;
@@ -210,8 +214,7 @@ public final class SampleRedactor {
       var haystack = LeakChecker.Haystack.of(text);
       Set<PiiType> types = EnumSet.noneOf(PiiType.class);
       for (Value value : hidden) {
-        if (haystack.contains(value.text())
-            && !(SHAREABLE.contains(value.type()) && seller.hasWords(value.text()))) {
+        if (haystack.contains(value.text()) && !isSellers(value)) {
           types.add(value.type());
         }
       }
@@ -219,6 +222,64 @@ public final class SampleRedactor {
         types.add(ID_TYPE);
       }
       return types;
+    }
+
+    /**
+     * {@code text} with {@value #MASK} in place of the words that hold hidden values, as they are
+     * blacked out in the PDF; unchanged if there are none. Empty if a value is still found
+     * afterwards, so the text can't be published.
+     */
+    public Optional<String> masked(String text) {
+      if (hiddenValuesIn(text).isEmpty()) {
+        return Optional.of(text);
+      }
+      List<String> words = List.of(text.strip().split("\\s+"));
+      var masked = new BitSet(words.size());
+      for (int i = 0; i < words.size(); i++) {
+        if (hasLongIdentifier(words.get(i), seller)) {
+          masked.set(i);
+        }
+      }
+      // Value by value: a short value inside a longer one must not end the search for the longer.
+      for (Value value : hidden) {
+        if (!isSellers(value)) {
+          mark(words, value.text(), masked);
+        }
+      }
+      var out = new ArrayList<String>();
+      for (int i = 0; i < words.size(); i++) {
+        if (!masked.get(i)) {
+          out.add(words.get(i));
+        } else if (i == 0 || !masked.get(i - 1)) {
+          out.add(MASK);
+        }
+      }
+      String result = String.join(" ", out);
+      return hiddenValuesIn(result).isEmpty() ? Optional.of(result) : Optional.empty();
+    }
+
+    /** Marks the shortest runs of words in which {@code value} is found. */
+    private static void mark(List<String> words, String value, BitSet masked) {
+      for (int start = 0; start < words.size(); start++) {
+        for (int end = start + 1; end <= words.size(); end++) {
+          if (holds(words, start, end, value)) {
+            // Without its first word the run no longer holds the value: it starts here.
+            if (!holds(words, start + 1, end, value)) {
+              masked.set(start, end);
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    private static boolean holds(List<String> words, int start, int end, String value) {
+      return start < end
+          && LeakChecker.Haystack.of(String.join(" ", words.subList(start, end))).contains(value);
+    }
+
+    private boolean isSellers(Value value) {
+      return SHAREABLE.contains(value.type()) && seller.hasWords(value.text());
     }
 
     @Override

@@ -131,8 +131,11 @@ class SampleExportRunTest {
             (sha256, spans, fields) ->
                 sha256.equals(FIRST)
                     ? new SampleExporter.Result(
-                        null, SampleExporter.Refusal.PII_IN_FIELDS, List.of("sellerName: PERSON"))
-                    : new SampleExporter.Result(PDF, null, List.of()),
+                        null,
+                        SampleExporter.Refusal.PII_IN_FIELDS,
+                        List.of("sellerName: PERSON"),
+                        Map.of())
+                    : new SampleExporter.Result(PDF, null, List.of(), Map.of()),
             tokens);
 
     assertThat(refusing.run(labels, output)).isEqualTo(new SampleExportRun.Summary(1, 1));
@@ -143,6 +146,29 @@ class SampleExportRunTest {
     assertThat(Files.readString(output.resolve(SampleExportRun.REPORT)))
         .contains("-\t" + FIRST + "\trefused: PII_IN_FIELDS [sellerName: PERSON]")
         .contains("sample-01\t" + SECOND + "\twritten");
+  }
+
+  @Test
+  void run_maskedDescription_replacesOnlyThatTextAndIsReported() throws IOException {
+    label(FIRST, false, "");
+    var masking =
+        new SampleExportRun(
+            (sha256, spans, fields) ->
+                new SampleExporter.Result(
+                    PDF,
+                    null,
+                    List.of("lineItems[0].description: PERSON"),
+                    Map.of("lineItems[0].description", "[REDACTED] Widget")),
+            tokens);
+
+    assertThat(masking.run(labels, output)).isEqualTo(new SampleExportRun.Summary(1, 0));
+
+    JsonNode fields = JSON.readTree(output.resolve("sample-01.json")).path("fields");
+    assertThat(fields.at("/lineItems/0/description").asString()).isEqualTo("[REDACTED] Widget");
+    assertThat(fields.at("/lineItems/0/lineNo").asInt()).isEqualTo(1);
+    assertThat(fields.path("grandTotal").asString()).isEqualTo("118.00");
+    assertThat(Files.readString(output.resolve(SampleExportRun.REPORT)))
+        .contains("written, masked [lineItems[0].description: PERSON]");
   }
 
   @Test
@@ -242,7 +268,7 @@ class SampleExportRunTest {
         (sha256, spans, fields) -> {
           labelled.add(spans);
           published.add(fields);
-          return new SampleExporter.Result(PDF, null, List.of());
+          return new SampleExporter.Result(PDF, null, List.of(), Map.of());
         },
         tokens);
   }

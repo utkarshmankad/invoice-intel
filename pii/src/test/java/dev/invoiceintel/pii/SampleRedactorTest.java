@@ -167,6 +167,26 @@ class SampleRedactorTest {
   }
 
   @Test
+  void masked_hiddenValues_areReplacedAndTheRestIsKept() {
+    var sample = redactor.redact(id(), layer, List.of(label("Meera Samplewala")), grey());
+
+    assertThat(sample.masked("Gift for MEERA, Samplewala with card"))
+        .contains("Gift for [REDACTED] with card");
+    assertThat(sample.masked("Ref:998877665544 Widget")).contains("[REDACTED] Widget");
+    assertThat(sample.masked("Blue  Widget")).contains("Blue  Widget");
+  }
+
+  /** One hidden value inside another must not leave the rest of the longer one readable. */
+  @Test
+  void masked_overlappingValues_hidesTheLongestOne() {
+    var sample =
+        redactor.redact(id(), layer, List.of(label("Meera"), label("Meera Samplewala")), grey());
+
+    assertThat(sample.masked("For Meera Samplewala only")).contains("For [REDACTED] only");
+    assertThat(sample.masked("MeeraSamplewala")).contains("[REDACTED]");
+  }
+
+  @Test
   void redact_missingPageImage_throws() {
     DocumentId id = id();
     assertThatThrownBy(() -> redactor.redact(id, layer, List.of(), Map.of()))

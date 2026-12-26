@@ -69,7 +69,8 @@ class SampleExportIT {
         SyntheticInvoiceGenerator.generate(InvoiceType.GST_TAX_INVOICE, 8104);
     String safeSha = process(safe);
     label(safeSha, safe, safe.lineItems().getFirst().description(), safe.buyer().name());
-    label(process(leaking), leaking, "Gift for " + leaking.buyer().name(), leaking.buyer().name());
+    String leakingSha = process(leaking);
+    label(leakingSha, leaking, "Gift for " + leaking.buyer().name(), leaking.buyer().name());
     label(process(typo), typo, "Widget", "Not Printed Anywhere");
     label(sha256(SyntheticInvoiceGenerator.toPdf(unknown)), unknown, "Widget", "Nobody");
     int spans = spanCount();
@@ -77,20 +78,24 @@ class SampleExportIT {
 
     SampleExportRun.Summary summary = export.run(labels, output);
 
-    assertThat(summary).isEqualTo(new SampleExportRun.Summary(1, 3));
+    assertThat(summary).isEqualTo(new SampleExportRun.Summary(2, 2));
     String report = Files.readString(output.resolve(SampleExportRun.REPORT));
     assertThat(report)
         .contains(
-            "sample-01\t" + safeSha + "\twritten",
-            "refused: PII_IN_FIELDS [lineItems[0].description: PERSON]",
+            leakingSha + "\twritten, masked [lineItems[0].description: PERSON]",
             "refused: LABELLED_PII_NOT_FOUND [PERSON]",
             "refused: NOT_IN_DATABASE")
         .doesNotContain(leaking.piiValues());
-    assertThat(Files.readString(output.resolve("sample-01.json")))
+    String masked = sampleOf(report, leakingSha);
+    assertThat(Files.readString(output.resolve(masked + ".json")))
+        .contains("Gift for [REDACTED]")
+        .doesNotContain(leaking.piiValues());
+    String name = sampleOf(report, safeSha);
+    assertThat(Files.readString(output.resolve(name + ".json")))
         .doesNotContain(safe.piiValues())
         .doesNotContain(safeSha);
 
-    byte[] pdf = Files.readAllBytes(output.resolve("sample-01.pdf"));
+    byte[] pdf = Files.readAllBytes(output.resolve(name + ".pdf"));
     assertThat(new PdfTextExtractor().extract(pdf).pages())
         .allSatisfy(page -> assertThat(page.words()).isEmpty());
     String seen = ocr(pdf);
@@ -108,6 +113,15 @@ class SampleExportIT {
     DocumentId id = ingest.ingest(List.of(pdf)).getFirst().documentId();
     pipeline.runNow(id);
     return sha256(pdf);
+  }
+
+  private static String sampleOf(String report, String sha256) {
+    return report
+        .lines()
+        .filter(line -> line.contains(sha256))
+        .map(line -> line.split("\t")[0])
+        .findFirst()
+        .orElseThrow();
   }
 
   private int spanCount() {
