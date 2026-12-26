@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "sha256" : "b49e2fea608a6efae0645286866d513b705eeeac7044a81787fa39d9f8df1ae2",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_PZ2IVCF7",
+    "invoiceDate" : "2022-01-01",
+    "orderNumber" : "ORDER_NUMBER_BM7XUHHU",
+    "orderDate" : "2022-01-01",
+    "sellerName" : "Cloudtail India Private Limited",
+    "sellerGstin" : "08AAQCS4259Q1ZA",
+    "sellerPan" : "AAQCS4259Q",
+    "sellerAddress" : "3rd floor, Unit 301,302,303,304,305 and 306 HATHORI GARI, OKAY PLUS TOWER, AJMER ROAD Jaipur, Rajasthan, 302001 IN",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : "KARNATAKA",
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : false,
+    "currency" : "INR",
+    "subtotal" : "933.93",
+    "totalTax" : "112.07",
+    "grandTotal" : "1046.00",
+    "amountInWords" : "One Thousand Forty-six only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Kuber Industries Disney Mickey Mouse Print Non Woven Fabric Foldable Toy, Books, Shoes Cube Storage Box with Handle (Black , Large , 4 Pieces) - KUBMART02319 | B08DYW3NJM ( B08DYW3NJM )",
+      "hsnSac" : "56031100",
+      "unitPrice" : "933.93",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "933.93",
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "12",
+        "amount" : "112.07"
+      } ],
+      "lineTotal" : "1046.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

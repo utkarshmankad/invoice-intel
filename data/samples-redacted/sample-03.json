@@ -1,0 +1,49 @@
+{
+  "version" : 1,
+  "sha256" : "72e2737dcff5a61fabff1b1eb838bd7f309dde4b4ef8f7c63aed5632979d32e6",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "CREDIT_NOTE",
+    "invoiceNumber" : "INVOICE_NUMBER_5UFV4PNW",
+    "invoiceDate" : "2025-07-15",
+    "orderNumber" : "ORDER_NUMBER_67TCINP3",
+    "orderDate" : "2025-07-12",
+    "sellerName" : "DAWNTECH ELECTRONICS PRIVATE LIMITED",
+    "sellerGstin" : "24AAMCM3175B1ZO",
+    "sellerPan" : "AAMCM3175B",
+    "sellerAddress" : "405, Onyx-2, Paldi Cross Road Paldi, Ahmedabad, Gujarat, 380007 IN",
+    "placeOfSupply" : "GUJARAT",
+    "placeOfDelivery" : "GUJARAT",
+    "buyerState" : "GUJARAT",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "-32414.06",
+    "totalTax" : "-9075.94",
+    "grandTotal" : "-41490.00",
+    "amountInWords" : "Forty-one Thousand Four Hundred Ninety only",
+    "originalInvoiceRef" : "INVOICE_NUMBER_GMNH2CRU",
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Samsung 138 cm (55 inches) Crystal 4K Vista Ultra HD Smart LED TV UA55UE81AFULXL | B0F43DGPWX ( B0F43DGPWX )",
+      "hsnSac" : "85287216",
+      "unitPrice" : "-32414.06",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "-32414.06",
+      "taxLines" : [ {
+        "type" : "CGST",
+        "rate" : "14",
+        "amount" : "-4537.97"
+      }, {
+        "type" : "SGST",
+        "rate" : "14",
+        "amount" : "-4537.97"
+      } ],
+      "lineTotal" : "-41490.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

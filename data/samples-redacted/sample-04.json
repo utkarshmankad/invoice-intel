@@ -1,0 +1,49 @@
+{
+  "version" : 1,
+  "sha256" : "bda6267b86d2c8e4e94a85ccf03a5b64a0e6ce908379082d5d66f89e6e43a059",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_NDX3PPCQ",
+    "invoiceDate" : "2022-01-01",
+    "orderNumber" : "ORDER_NUMBER_NOHAZITS",
+    "orderDate" : "2022-01-01",
+    "sellerName" : "laliitha devi",
+    "sellerGstin" : "29GZLPD2946G1Z1",
+    "sellerPan" : "GZLPD2946G",
+    "sellerAddress" : "N0.11 1ST CROSS CUBBONPET BANGALORE 560002, SUNKALPET MAIN ROAD BENGALURU, KARNATAKA, 560002 IN",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : "KARNATAKA",
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : false,
+    "currency" : "INR",
+    "subtotal" : "253.38",
+    "totalTax" : "45.62",
+    "grandTotal" : "299.00",
+    "amountInWords" : "Two Hundred Ninety-nine only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Cascov Defender Case | Rotating Ring Holder & Kickstand in-Built | Military Grade Armor | Bumper Back Cover for Samsung Galaxy A22 5G - Armor Red | B09MWB1JN7 ( ROBO_SAMA225G_RED1 )",
+      "hsnSac" : "4202",
+      "unitPrice" : "253.38",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "253.38",
+      "taxLines" : [ {
+        "type" : "CGST",
+        "rate" : "9",
+        "amount" : "22.81"
+      }, {
+        "type" : "SGST",
+        "rate" : "9",
+        "amount" : "22.81"
+      } ],
+      "lineTotal" : "299.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

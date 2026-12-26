@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "sha256" : "dacec6f80bb6da73efde56f37103f9a83ec3f98cc8013ae6d52967f518d52c46",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_MFQZGB44",
+    "invoiceDate" : "2019-08-23",
+    "orderNumber" : "ORDER_NUMBER_YZE3JQUK",
+    "orderDate" : "2019-08-22",
+    "sellerName" : "Sonakshi Gupta",
+    "sellerGstin" : "07BLHPG3417J1Z6",
+    "sellerPan" : "BLHPG3417J",
+    "sellerAddress" : "Plot No. 33, Block A, Mohan Cooperative Industrial Estate New Delhi, Delhi, 110044 IN",
+    "placeOfSupply" : null,
+    "placeOfDelivery" : null,
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "624.11",
+    "totalTax" : "74.89",
+    "grandTotal" : "699.00",
+    "amountInWords" : "Six Hundred And Ninety-nine only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Empresso Stainless Steel Serving Tray, Set of 3, Chrome-Plated with Golden Handles, Multipurpose Tray | B07LDSK91G ( STEEL-TRAY-3SET )",
+      "hsnSac" : null,
+      "unitPrice" : "624.11",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "624.11",
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "12",
+        "amount" : "74.89"
+      } ],
+      "lineTotal" : "699.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

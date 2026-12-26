@@ -1,0 +1,49 @@
+{
+  "version" : 1,
+  "sha256" : "b6e643b4424b7e6981fe9b2dfbaa5fa6409d5a301c47b1d4660faf1f7e12d240",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_IWJQA45N",
+    "invoiceDate" : "2023-10-14",
+    "orderNumber" : "ORDER_NUMBER_YDDGD2RS",
+    "orderDate" : "2023-10-14",
+    "sellerName" : "ETRADE MARKETING PRIVATE LIMITED",
+    "sellerGstin" : "27AADCV4254H1Z8",
+    "sellerPan" : "AADCV4254H",
+    "sellerAddress" : "Kanjur Marg Village, Nehru Nagar, Karve Nagar, Kanjurmarg East Mumbai, Maharashtra, 400042 IN",
+    "placeOfSupply" : "MAHARASHTRA",
+    "placeOfDelivery" : "MAHARASHTRA",
+    "buyerState" : "MAHARASHTRA",
+    "reverseCharge" : false,
+    "currency" : "INR",
+    "subtotal" : "227.97",
+    "totalTax" : "41.03",
+    "grandTotal" : "269.00",
+    "amountInWords" : "Two Hundred Sixty-nine only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Shalimar Premium OXO - Biodegradable Garbage Bags (Medium) Size 48 cm x 56 cm 4 Rolls 120 Bags Dustbin Bag/Trash Bag - Black Color | B07KT9Q54M ( B07KT9Q54M )",
+      "hsnSac" : "392329",
+      "unitPrice" : "269.50",
+      "quantity" : "1",
+      "discount" : "-41.53",
+      "netAmount" : "227.97",
+      "taxLines" : [ {
+        "type" : "CGST",
+        "rate" : "9",
+        "amount" : "20.51"
+      }, {
+        "type" : "SGST",
+        "rate" : "9",
+        "amount" : "20.52"
+      } ],
+      "lineTotal" : "269.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

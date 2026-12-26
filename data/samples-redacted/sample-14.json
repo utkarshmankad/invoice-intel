@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "sha256" : "8b0b85261983644a64d9a741a4fa16f0661e650d377f622e435a719082cab1ef",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_TY7CLZWK",
+    "invoiceDate" : "2019-05-19",
+    "orderNumber" : "ORDER_NUMBER_6OO2TI5Z",
+    "orderDate" : "2019-05-19",
+    "sellerName" : "Eddy Fashion Private Limited",
+    "sellerGstin" : "07AAECE9050D1ZU",
+    "sellerPan" : "AAECE9050D",
+    "sellerAddress" : "315,FIE PATPARGANJ INDUSTRIAL AREA New Delhi, Delhi, 110092 IN",
+    "placeOfSupply" : null,
+    "placeOfDelivery" : null,
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "295.76",
+    "totalTax" : "53.24",
+    "grandTotal" : "349.00",
+    "amountInWords" : "Three Hundred And Forty-nine only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Eddy hager Stone Studded Watch - for Women EH-418-BR | B07NWBPM7R ( EH-418-BR )",
+      "hsnSac" : "9102",
+      "unitPrice" : "295.76",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "295.76",
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "18",
+        "amount" : "53.24"
+      } ],
+      "lineTotal" : "349.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

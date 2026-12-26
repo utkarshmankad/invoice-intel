@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "sha256" : "1d01d24d9408632506d1822311603c36dd958bce5c8945584a58918c0337ee03",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_MXP34EP3",
+    "invoiceDate" : "2024-09-21",
+    "orderNumber" : "ORDER_NUMBER_XLHLIIVP",
+    "orderDate" : "2024-09-21",
+    "sellerName" : "FAMILY FOOTWEAR",
+    "sellerGstin" : "27AKAPT4453A1ZE",
+    "sellerPan" : "AKAPT4453A",
+    "sellerAddress" : "Y-119 1st Floor Opposite Kali mata Mandir , Kalher BHIWANDI, MAHARASHTRA, 421302 IN",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : "KARNATAKA",
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : false,
+    "currency" : "INR",
+    "subtotal" : "0.00",
+    "totalTax" : "0.00",
+    "grandTotal" : "0.00",
+    "amountInWords" : "Zero only",
+    "originalInvoiceRef" : "INVOICE_NUMBER_26NHWANF",
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "DOCTOR EXTRA SOFT Men's Classic Casual Clogs/Sandals with Adjustable Back Strap for Adult | Comfortable & Light Weight | Stylish & Anti-Skid | Waterproof & Daily Mules for Gents/Boys D-501-BLACK-10UK | B0C8V9QJCT ( D-501-Black-10 )",
+      "hsnSac" : "64022010",
+      "unitPrice" : "0.00",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "0.00",
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "12",
+        "amount" : "0.00"
+      } ],
+      "lineTotal" : "0.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

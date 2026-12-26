@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "sha256" : "16b2a6f59855bc34cae48ec9a11d434da5483bcc3db874a5cfa9670b4c0cbae1",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "CREDIT_NOTE",
+    "invoiceNumber" : "INVOICE_NUMBER_EAOJ2YV4",
+    "invoiceDate" : "2024-09-22",
+    "orderNumber" : "ORDER_NUMBER_3GNU54FM",
+    "orderDate" : "2024-09-14",
+    "sellerName" : "COCOBLU RETAIL LIMITED",
+    "sellerGstin" : "24AAJCC8517E1ZR",
+    "sellerPan" : "AAJCC8517E",
+    "sellerAddress" : "71, Brahmin Mitra Mandal Society, Opp. Jalaram Temple,, Ellisbridge, Ellisbridge Ahmedabad, Ahmedabad, Gujarat, 380006 IN",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : "KARNATAKA",
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "-569.52",
+    "totalTax" : "-28.48",
+    "grandTotal" : "-598.00",
+    "amountInWords" : "Five Hundred Ninety-eight only",
+    "originalInvoiceRef" : "INVOICE_NUMBER_BZJG2GK4",
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "KERI PERRY Women's Light Blue Georgette Solid Flared Western Top | Winter Top | Western Top | Top for Women | Latest Women Top | Trendy Women Top | B0CRQ8YS8Y ( B0CRQ8YS8Y )",
+      "hsnSac" : "61069090",
+      "unitPrice" : "-569.52",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "-569.52",
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "5",
+        "amount" : "-28.48"
+      } ],
+      "lineTotal" : "-598.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}
