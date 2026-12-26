@@ -1666,6 +1666,10 @@ WireMock container (`llm-stub`, 800 ms latency) standing in for the LLM provider
 throwaway keys generated per run by `scripts/ci/stack-credentials.sh`. The app's compose
 healthcheck probes `/actuator/health` with bash `/dev/tcp`, since the runtime image has no curl.
 
+`scripts/demo/compose.demo.yaml` adapts that CI stack for the demo (M8.3, `docs/demo.md`): its own
+project name, volumes, network range and credentials, only the app published, on port 8090, and
+an `llm-stub` that replays the approved answers of three published samples.
+
 One command: `make up run` (`docker compose up -d --wait`, then
 `./gradlew :app:bootRun --args='--spring.profiles.active=local'`). The `Makefile` also has
 `test` (`./gradlew build`) and `down`, and sets the colima Testcontainers variables below when

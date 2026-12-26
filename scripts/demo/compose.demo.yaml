@@ -1,0 +1,28 @@
+# The demo's stack (scripts/demo/demo.sh): compose.yaml + compose.ci.yaml + this file, under its
+# own project name. It has its own database, storage and throwaway credentials, and publishes only
+# the app, on another port, so it can run next to `make up run` without touching that data.
+services:
+  postgres:
+    ports: !reset []
+  seaweedfs:
+    ports: !reset []
+  app:
+    image: invoice-intel:demo
+    ports: !override
+      - "127.0.0.1:8090:8080"
+    environment:
+      # The image doesn't contain config/ (docs/deployment.md 5.1).
+      ORDER_HISTORY_MAPPING_FILE: /demo/order-history-mapping.yml
+    volumes:
+      - ./config/order-history-mapping.yml:/demo/order-history-mapping.yml:ro
+  # Replays the approved answers of three samples (scripts/demo/prepare.py); no real model is called.
+  llm-stub:
+    volumes: !override
+      - ./build/demo/wiremock:/home/wiremock:ro
+
+# A fixed range: Docker runs out of automatic ones on machines with many compose projects.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.213.90.0/28

@@ -199,8 +199,12 @@ Run the full test suite with `make test`.
 
 ## Samples and demo
 
-- Redacted sample invoices with expected output: *pending*.
-- Demo of upload, review and reconciliation: *pending*.
+- [data/samples-redacted/](data/samples-redacted): 20 irreversibly redacted invoices with their
+  expected JSON.
+- [docs/demo.md](docs/demo.md): upload, review and reconciliation on three of those samples, with a
+  script to run it yourself. The model's answers are replayed, so it needs no API key.
+
+![Demo of upload, review and reconciliation](docs/images/demo.gif)
 
 ## Documentation
 
