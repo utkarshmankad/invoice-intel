@@ -1,0 +1,13 @@
+{
+  "runId" : "m5.7-text-claude-sonnet",
+  "startedAt" : "2026-12-26T10:24:46.122295Z",
+  "dataset" : "data/labels",
+  "strategy" : "TEXT",
+  "model" : "claude-sonnet",
+  "runner" : "results",
+  "gitSha" : "137bd8f34dce911a59f98c884cd9bb690f78bd62",
+  "modelIds" : [ "claude-sonnet-5-5" ],
+  "promptVersions" : [ "invoice-extraction/v1" ],
+  "usdInr" : null,
+  "documents" : 20
+}

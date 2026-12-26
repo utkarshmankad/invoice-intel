@@ -1,0 +1,13 @@
+{
+  "runId" : "m5.7-hybrid-claude-haiku",
+  "startedAt" : "2026-12-26T11:16:10.447966Z",
+  "dataset" : "data/labels",
+  "strategy" : "HYBRID",
+  "model" : "claude-haiku",
+  "runner" : "results",
+  "gitSha" : "137bd8f34dce911a59f98c884cd9bb690f78bd62",
+  "modelIds" : [ "claude-haiku-5-5" ],
+  "promptVersions" : [ "invoice-extraction-hybrid/v1" ],
+  "usdInr" : null,
+  "documents" : 20
+}
