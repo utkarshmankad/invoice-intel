@@ -26,6 +26,16 @@ class MappingFileReaderTest {
         .allSatisfy(m -> assertThat(m.fields()).containsKey(OrderHistoryField.ORDER_TOKEN));
   }
 
+  /** Without an amount column, every digital order would be an amount mismatch (M6.4). */
+  @Test
+  void read_committedMappingFile_mapsTheAmountOfBothLayouts() {
+    var mappings = MappingFileReader.read(Path.of("../config/order-history-mapping.yml"));
+
+    assertThat(mappings.files())
+        .extracting(m -> m.fields().get(OrderHistoryField.ITEM_TOTAL))
+        .containsExactly("Total Amount", "Transaction Amount");
+  }
+
   @Test
   void read_validFile_keepsNullTargetsAsUnmappedColumns() throws IOException {
     var file =

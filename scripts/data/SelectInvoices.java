@@ -93,7 +93,8 @@ public final class SelectInvoices {
           "original quantity", "quantity",
           "unit price", "unit_price",
           "total owed", "item_total",
-          "total amount", "item_total");
+          "total amount", "item_total",
+          "transaction amount", "item_total");
 
   enum Kind {
     GST_INVOICE,
