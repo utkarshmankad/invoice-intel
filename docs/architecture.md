@@ -352,7 +352,7 @@ street part, building or locality from a buyer block (`BuyerDetails`, matched as
 isn't tagged, and none of these is tagged in a document where any buyer heading with text below it shows no sure name:
 labels ("Customer:", "Attn"), tax ID lines, addresses and bare initials ("R K") are not sure names. The footer and the
 "For ..." line must also name the "Sold By" seller or a company (Limited, Ltd, LLP) on their first
-line, and "Ship From" lines with a phone number or email are never tagged. A "Sold By" block ends at
+line, and lines of a "Ship From" or unlabelled block with a phone number or email are never tagged. A "Sold By" block ends at
 a line with the buyer's name (two shared words, or the whole line up to a comma or number for initials), phone, email or
 numbered street part. `DocumentContext.of(documentId, layer)`
 stores the result as `sellerRanges` (`TextRange`: page and `[start, end)` of `PageText`), and

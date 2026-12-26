@@ -21,7 +21,7 @@ import java.util.stream.Stream;
  * <p>A "Sold By" block ends where {@link BuyerDetails} start. The other kinds are weaker evidence,
  * so they count only when the document shows the buyer's name and the part doesn't hold any of
  * them. A footer or signature line must also start with the seller's name or a company name, and
- * "Ship From" lines with a phone number or email address never count.
+ * lines of a "Ship From" or unlabelled block with a phone number or email address never count.
  */
 public final class SellerBlockTagger {
 
@@ -67,11 +67,7 @@ public final class SellerBlockTagger {
     var parts = new ArrayList<Part>();
     for (PageLayout.Block block :
         layout.blocks(Labels.SHIP_FROM_ANCHORS, STOPS, List.of(), PageLayout.Alignment.LEFT)) {
-      var words = new ArrayList<Integer>(block.anchorWords());
-      block.lines().stream()
-          .filter(line -> !BuyerDetails.hasContact(layout.text(line)))
-          .forEach(words::addAll);
-      parts.add(new Part(words(block), words));
+      parts.add(new Part(words(block), wordsWithoutContacts(layout, block)));
     }
     for (PageLayout.Block block :
         layout.blocks(
@@ -86,7 +82,7 @@ public final class SellerBlockTagger {
     for (PageLayout.Block block :
         layout.blocksLeftOf(Labels.BUYER_ANCHORS, STOPS, Labels.SELLER_ID_LABELS)) {
       if (COMPANY.matcher(layout.text(block.lines().getFirst())).find()) {
-        parts.add(new Part(words(block), words(block)));
+        parts.add(new Part(words(block), wordsWithoutContacts(layout, block)));
       }
     }
     for (List<Integer> line : layout.linesCaptioned("For", Labels.SIGNATURE_LABELS)) {
@@ -95,6 +91,15 @@ public final class SellerBlockTagger {
       }
     }
     return parts;
+  }
+
+  /** The block without its lines that hold a phone number or email address. */
+  private static List<Integer> wordsWithoutContacts(PageLayout layout, PageLayout.Block block) {
+    var words = new ArrayList<Integer>(block.anchorWords());
+    block.lines().stream()
+        .filter(line -> !BuyerDetails.hasContact(layout.text(line)))
+        .forEach(words::addAll);
+    return words;
   }
 
   private static boolean namesSeller(String line, List<String> sellers) {

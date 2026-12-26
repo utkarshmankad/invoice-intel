@@ -97,6 +97,21 @@ class SellerBlockTaggerTest {
     assertThat(tagged(layer, second)).isFalse();
   }
 
+  /** As in "Ship From" blocks: without a label the number could be the buyer's. */
+  @Test
+  void tag_contactLinesOfAnUnlabelledBlock_areNotTagged() {
+    TextLayer layer =
+        pageWithBuyer(
+            Layouts.line(40, 40, "Fixture Traders Ltd"),
+            Layouts.line(40, 52, "Phone: 9876543210"),
+            Layouts.line(40, 64, "someone@example.test"),
+            Layouts.line(40, 76, "Unit 4 Ring Road"));
+
+    assertThat(tagged(layer, "9876543210")).isFalse();
+    assertThat(tagged(layer, "someone@example.test")).isFalse();
+    assertThat(tagged(layer, "Unit 4 Ring Road")).isTrue();
+  }
+
   @Test
   void tag_companyBesideABuyerHeadingWithoutAName_isNotTagged() {
     TextLayer layer =
