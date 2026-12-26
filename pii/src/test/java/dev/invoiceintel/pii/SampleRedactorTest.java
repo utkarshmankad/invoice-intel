@@ -167,6 +167,73 @@ class SampleRedactorTest {
   }
 
   @Test
+  void masked_hiddenValues_areReplacedAndTheRestIsKept() {
+    var sample = redactor.redact(id(), layer, List.of(label("Meera Samplewala")), grey());
+
+    assertThat(sample.masked("Gift for MEERA, Samplewala with card"))
+        .contains("Gift for [REDACTED] with card");
+    assertThat(sample.masked("Ref:998877665544 Widget")).contains("[REDACTED] Widget");
+    assertThat(sample.masked("Blue  Widget")).contains("Blue  Widget");
+  }
+
+  /** One hidden value inside another must not leave the rest of the longer one readable. */
+  @Test
+  void masked_overlappingValues_hidesTheLongestOne() {
+    var sample =
+        redactor.redact(id(), layer, List.of(label("Meera"), label("Meera Samplewala")), grey());
+
+    assertThat(sample.masked("For Meera Samplewala only")).contains("For [REDACTED] only");
+    assertThat(sample.masked("MeeraSamplewala")).contains("[REDACTED]");
+  }
+
+  // Made-up PANs are split, so the secret scan (.gitleaks.toml) doesn't take them for real ones.
+
+  /** The fourth letter of a PAN is P for a person, and a GSTIN holds the PAN. */
+  @Test
+  void redact_taxIdsOfAnIndividualSeller_areHidden() throws IOException {
+    TextLayer seller = sellerWithIds("ABCPX" + "1234F", "27ABCPX1234F1Z5");
+    var sample = redactor.redact(id(), seller, List.of(), grey());
+
+    assertThat(colourOf(sample, seller, "ABCPX" + "1234F")).isEqualTo(BLACK);
+    assertThat(colourOf(sample, seller, "GSTIN:27ABCPX1234F1Z5")).isEqualTo(BLACK);
+    assertThat(colourOf(sample, seller, "Traders")).isEqualTo(GREY);
+    assertThat(sample.hiddenValuesIn("ABCPX" + "1234F")).containsExactly(PiiType.PAN);
+    assertThat(sample.masked("27ABCPX1234F1Z5")).contains("[REDACTED]");
+    assertThat(sample.hid("ABCPX" + "1234F")).isTrue();
+    assertThat(sample.hid("27ABCPX1234F1Z5")).isTrue();
+    // Not on the page, so nothing shows that it is hidden there.
+    assertThat(sample.hid("QRSPX" + "9876K")).isFalse();
+    assertThat(sample.hiddenValuesIn("QRSPX" + "9876K")).containsExactly(PiiType.PAN);
+  }
+
+  @Test
+  void redact_taxIdsOfACompanySeller_stayReadable() throws IOException {
+    TextLayer seller = sellerWithIds("ABCCX" + "1234F", "27ABCCX1234F1Z5");
+    var sample = redactor.redact(id(), seller, List.of(), grey());
+
+    assertThat(colourOf(sample, seller, "ABCCX" + "1234F")).isEqualTo(GREY);
+    assertThat(colourOf(sample, seller, "GSTIN:27ABCCX1234F1Z5")).isEqualTo(GREY);
+    assertThat(sample.hiddenValuesIn("ABCCX" + "1234F 27ABCCX1234F1Z5")).isEmpty();
+  }
+
+  private static TextLayer sellerWithIds(String pan, String gstin) {
+    return Layouts.page(
+        line(40, 60, "Sold By: Example Traders"),
+        line(40, 72, "PAN No: " + pan),
+        line(40, 84, "GSTIN:" + gstin));
+  }
+
+  private static int colourOf(SampleRedactor.Sample sample, TextLayer layer, String word)
+      throws IOException {
+    Word at =
+        layer.pages().getFirst().words().stream()
+            .filter(w -> w.text().equals(word))
+            .findFirst()
+            .orElseThrow();
+    return render(sample).getRGB((int) (at.x() + at.w() / 2), (int) (at.y() + at.h() / 2));
+  }
+
+  @Test
   void redact_missingPageImage_throws() {
     DocumentId id = id();
     assertThatThrownBy(() -> redactor.redact(id, layer, List.of(), Map.of()))

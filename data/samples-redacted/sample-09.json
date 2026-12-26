@@ -1,0 +1,49 @@
+{
+  "version" : 1,
+  "sha256" : "051ab4f8ec4c7dd3db9d21f57237ba99d6c0e90a911d7b655fb0c7b00bd575c6",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF. [REDACTED] in a description or a seller's tax ID stands for words blacked out there.",
+  "fields" : {
+    "documentClass" : "CREDIT_NOTE",
+    "invoiceNumber" : "INVOICE_NUMBER_ATT7T6OO",
+    "invoiceDate" : "2026-04-08",
+    "orderNumber" : "ORDER_NUMBER_VJN6AU4Y",
+    "orderDate" : "2026-04-04",
+    "sellerName" : "Urbane Enterprises",
+    "sellerGstin" : "[REDACTED]",
+    "sellerPan" : "[REDACTED]",
+    "sellerAddress" : "Sy No. 524/1,2,3,4,6, 525/1,2,3,4,5,6, 526/3,4,5,6,527 of madivala village, and Sy no.51/1 of thatanahalli village, kasaba hobli, anekal taluk, Bangalore urban district Bangalore, Karnataka, 562107 IN",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : "KARNATAKA",
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "-1537.14",
+    "totalTax" : "-76.86",
+    "grandTotal" : "-1614.00",
+    "amountInWords" : "One Thousand Six Hundred Fourteen only",
+    "originalInvoiceRef" : "INVOICE_NUMBER_VYF3AHJI",
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Urban Space 100% Cotton Curtains for Door, 60-65% Room Darkening, Tieback Decorative Curtains with Eyelet Set of 2 (Sunflower - Yellow, 7 feet x 4 feet) | Light-Filtering | B0D254SCZ7 ( US_CT_0745_D )",
+      "hsnSac" : "61091000",
+      "unitPrice" : "-1537.14",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "-1537.14",
+      "taxLines" : [ {
+        "type" : "CGST",
+        "rate" : "2.5",
+        "amount" : "-38.43"
+      }, {
+        "type" : "SGST",
+        "rate" : "2.5",
+        "amount" : "-38.43"
+      } ],
+      "lineTotal" : "-1614.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

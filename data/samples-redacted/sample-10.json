@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "sha256" : "4fc40eed95c695644f4dd243ee9f97b23dfea8fa741e77e904861e1da8facc95",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_OU7DKC3L",
+    "invoiceDate" : "2020-08-01",
+    "orderNumber" : "ORDER_NUMBER_EESCMB52",
+    "orderDate" : "2020-08-01",
+    "sellerName" : "Cloudtail India Private Limited",
+    "sellerGstin" : "19AAQCS4259Q1Z7",
+    "sellerPan" : "AAQCS4259Q",
+    "sellerAddress" : "Panache Infradev LLP, Plot No B7, Ganesh Complex, Rani Hati, Amta Road Mouza Subharara, Police station Panchal Howrah, West Bengal, 711322 IN",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : "KARNATAKA",
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : false,
+    "currency" : "INR",
+    "subtotal" : "5057.14",
+    "totalTax" : "252.86",
+    "grandTotal" : "5310.00",
+    "amountInWords" : "Five Thousand Three Hundred And Ten only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Raytek MT-4 Infrared Thermometer | B01F50QEMM ( B01F50QEMM )",
+      "hsnSac" : null,
+      "unitPrice" : "5057.14",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "5057.14",
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "5",
+        "amount" : "252.86"
+      } ],
+      "lineTotal" : "5310.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

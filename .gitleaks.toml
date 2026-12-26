@@ -22,7 +22,8 @@ description = "Indian mobile number with country code"
 regex = '''(?:\+91|\b91)[ -]?[6-9][0-9]{9}\b'''
 
 # Synthetic fixtures and irreversibly redacted samples contain fake, valid-format identifiers.
-[[allowlists]]
+# One [allowlist] table: CI's gitleaks 8.24.3 ignores [[allowlists]], which needs 8.25.
+[allowlist]
 description = "Synthetic fixtures and redacted samples"
 paths = [
   '''(^|/)src/(test|integrationTest)/resources/fixtures/''',

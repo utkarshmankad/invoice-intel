@@ -5,6 +5,7 @@ import dev.invoiceintel.text.TextLayer;
 import dev.invoiceintel.text.TextPage;
 import dev.invoiceintel.text.Word;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -12,9 +13,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -26,6 +29,7 @@ import java.util.stream.Collectors;
  *   <li>Hand-labelled PII is hidden as well as detected PII, also inside seller data.
  *   <li>Long identifiers (invoice reference numbers, payment and tracking IDs) are hidden unless
  *       the seller's details hold them too, whatever their type.
+ *   <li>The PAN and GSTIN of a seller who is a person are hidden (ADR-45).
  *   <li>Pages keep recognized words only ({@link ImageRedactor#keepWords}): QR codes, barcodes,
  *       signatures and text the text layer doesn't know are left out.
  * </ul>
@@ -41,6 +45,10 @@ public final class SampleRedactor {
 
   /** The type given to long identifiers; it only names the rule, nothing is replaced by it. */
   private static final PiiType ID_TYPE = PiiType.INVOICE_NUMBER;
+
+  /** A person's PAN has P as its fourth letter; a GSTIN is two digits, the PAN and three more. */
+  private static final Pattern PERSONAL_TAX_ID =
+      Pattern.compile("(?i)(\\d{2})?[A-Z]{3}P[A-Z]\\d{4}[A-Z](?:[A-Z0-9]{3})?");
 
   /** A word no document has, so a value can't match across two seller ranges. */
   private static final String RANGE_BREAK = " zqxzq ";
@@ -99,6 +107,20 @@ public final class SampleRedactor {
       values.add(new Value(span.type(), String.join(" ", words)));
     }
 
+    for (TextPage page : layer.pages()) {
+      PageText text = texts.get(page.pageNo());
+      for (int i = 0; i < page.words().size(); i++) {
+        Matcher id = PERSONAL_TAX_ID.matcher(page.words().get(i).text());
+        while (id.find()) {
+          PiiType type = id.group(1) == null ? PiiType.PAN : PiiType.GSTIN;
+          values.add(new Value(type, id.group()));
+          hidden.add(
+              new PiiSpan(
+                  page.pageNo(), text.wordStart(i), text.wordEnd(i), type, "sample:personal-tax"));
+        }
+      }
+    }
+
     var seller = SellerText.of(sellerText(texts, ctx));
     var pages = new ArrayList<byte[]>();
     for (TextPage page : layer.pages()) {
@@ -133,6 +155,11 @@ public final class SampleRedactor {
         .results()
         .map(MatchResult::group)
         .anyMatch(run -> isLongIdentifier(run) && !seller.hasRun(run));
+  }
+
+  /** Whether {@code text} holds the PAN of a person, alone or in a GSTIN. */
+  public static boolean isPersonalTaxId(String text) {
+    return PERSONAL_TAX_ID.matcher(text).find();
   }
 
   static boolean isLongIdentifier(String word) {
@@ -187,6 +214,8 @@ public final class SampleRedactor {
   /** The redacted PDF, and a check of the text published beside it against what was hidden. */
   public static final class Sample {
 
+    static final String MASK = "[REDACTED]";
+
     private final byte[] pdf;
     private final Set<Value> hidden;
     private final SellerText seller;
@@ -210,15 +239,81 @@ public final class SampleRedactor {
       var haystack = LeakChecker.Haystack.of(text);
       Set<PiiType> types = EnumSet.noneOf(PiiType.class);
       for (Value value : hidden) {
-        if (haystack.contains(value.text())
-            && !(SHAREABLE.contains(value.type()) && seller.hasWords(value.text()))) {
+        if (haystack.contains(value.text()) && !isSellers(value)) {
           types.add(value.type());
         }
       }
       if (hasLongIdentifier(text, seller)) {
         types.add(ID_TYPE);
       }
+      if (types.isEmpty() && isPersonalTaxId(text)) {
+        types.add(PiiType.PAN);
+      }
       return types;
+    }
+
+    /**
+     * {@code text} with {@value #MASK} in place of the words that hold hidden values, as they are
+     * blacked out in the PDF; unchanged if there are none. Empty if a value is still found
+     * afterwards, so the text can't be published.
+     */
+    public Optional<String> masked(String text) {
+      if (hiddenValuesIn(text).isEmpty()) {
+        return Optional.of(text);
+      }
+      List<String> words = List.of(text.strip().split("\\s+"));
+      var masked = new BitSet(words.size());
+      for (int i = 0; i < words.size(); i++) {
+        if (hasLongIdentifier(words.get(i), seller) || isPersonalTaxId(words.get(i))) {
+          masked.set(i);
+        }
+      }
+      // Value by value: a short value inside a longer one must not end the search for the longer.
+      for (Value value : hidden) {
+        if (!isSellers(value)) {
+          mark(words, value.text(), masked);
+        }
+      }
+      var out = new ArrayList<String>();
+      for (int i = 0; i < words.size(); i++) {
+        if (!masked.get(i)) {
+          out.add(words.get(i));
+        } else if (i == 0 || !masked.get(i - 1)) {
+          out.add(MASK);
+        }
+      }
+      String result = String.join(" ", out);
+      return hiddenValuesIn(result).isEmpty() ? Optional.of(result) : Optional.empty();
+    }
+
+    /** Whether exactly this value was found on a page, and so is blacked out in the PDF. */
+    public boolean hid(String value) {
+      String wanted = LeakChecker.canonical(value);
+      return hidden.stream().anyMatch(v -> LeakChecker.canonical(v.text()).equals(wanted));
+    }
+
+    /** Marks the shortest runs of words in which {@code value} is found. */
+    private static void mark(List<String> words, String value, BitSet masked) {
+      for (int start = 0; start < words.size(); start++) {
+        for (int end = start + 1; end <= words.size(); end++) {
+          if (holds(words, start, end, value)) {
+            // Without its first word the run no longer holds the value: it starts here.
+            if (!holds(words, start + 1, end, value)) {
+              masked.set(start, end);
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    private static boolean holds(List<String> words, int start, int end, String value) {
+      return start < end
+          && LeakChecker.Haystack.of(String.join(" ", words.subList(start, end))).contains(value);
+    }
+
+    private boolean isSellers(Value value) {
+      return SHAREABLE.contains(value.type()) && seller.hasWords(value.text());
     }
 
     @Override

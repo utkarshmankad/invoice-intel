@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "sha256" : "3c10afceaa123de1d4a115dddb199cba524be9838bb485bc38e82b14eb6d8287",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF. [REDACTED] in a description or a seller's tax ID stands for words blacked out there.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_57Q2QCJJ",
+    "invoiceDate" : "2020-12-21",
+    "orderNumber" : "ORDER_NUMBER_KO5WOR2Z",
+    "orderDate" : "2020-12-21",
+    "sellerName" : "AndRetails",
+    "sellerGstin" : "[REDACTED]",
+    "sellerPan" : "[REDACTED]",
+    "sellerAddress" : "5/2, K-Square Industrial and Logistics Park, Near Pushkar Mela, Off. National Highway 3, Village Kurund, Taluka Bhiwandi Bhiwandi, Maharashtra, 421302 IN",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : "KARNATAKA",
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : false,
+    "currency" : "INR",
+    "subtotal" : "522.86",
+    "totalTax" : "26.14",
+    "grandTotal" : "549.00",
+    "amountInWords" : "Five Hundred Forty-nine only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "HOKIPO® Wooden Knife Holder for Kitchen - Universal Knives Holder Stand with 5 Slots | B07ZTJZY14 ( HOKIPO-BMB-KNIFE-STAND-AR2871 )",
+      "hsnSac" : "4601",
+      "unitPrice" : "522.86",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : "522.86",
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "5",
+        "amount" : "26.14"
+      } ],
+      "lineTotal" : "549.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

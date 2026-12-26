@@ -1,0 +1,49 @@
+{
+  "version" : 1,
+  "sha256" : "899ca7485b46eaa966e4fb46ccbcc7859f4f07bded684fe3e22bcb06535468b3",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_5OPOSHLT",
+    "invoiceDate" : "2025-12-05",
+    "orderNumber" : "ORDER_NUMBER_N4VTGVWV",
+    "orderDate" : "2025-12-05",
+    "sellerName" : "REVO International LLP",
+    "sellerGstin" : "29ABCFA2493A1ZR",
+    "sellerPan" : "ABCFA2493A",
+    "sellerAddress" : "Building 2 ( Wh 2), Plot no. 12/P2 (IT Sector), Hitech, Defence and Aerospace Park, Devanahalli Bengaluru, Karnataka, 562149 IN",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : "KARNATAKA",
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : false,
+    "currency" : "INR",
+    "subtotal" : "1477.17",
+    "totalTax" : "73.86",
+    "grandTotal" : "1551.03",
+    "amountInWords" : "One Thousand Five Hundred Fifty-one Point Zero Three only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "TRUEREVO - 2 in 1 Running Sports Shorts for Men with Mobile Phone Pocket - Quick Dry & Lightweight Moisture-Wicking Active Wear, Gym Shorts For Men Workout - Double Layer Half Pant With Inner Tights | B0721B7J48 ( 161115Q_BLKBLK_L )",
+      "hsnSac" : "62034300",
+      "unitPrice" : "1522.86",
+      "quantity" : "1",
+      "discount" : "-45.69",
+      "netAmount" : "1477.17",
+      "taxLines" : [ {
+        "type" : "CGST",
+        "rate" : "2.5",
+        "amount" : "36.93"
+      }, {
+        "type" : "SGST",
+        "rate" : "2.5",
+        "amount" : "36.93"
+      } ],
+      "lineTotal" : "1551.03"
+    } ]
+  },
+  "piiSpans" : [ ]
+}

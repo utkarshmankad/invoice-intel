@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "sha256" : "5cca20478aeba1f90e9df83cbbc754db91ef20a381bc862c3d9eef5fb034686f",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF.",
+  "fields" : {
+    "documentClass" : "TAX_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_YQADT5VQ",
+    "invoiceDate" : "2023-12-03",
+    "orderNumber" : "ORDER_NUMBER_OOLG7PFQ",
+    "orderDate" : "2023-12-03",
+    "sellerName" : "Audible Singapore Private Limited",
+    "sellerGstin" : "9918SGP29004OSL",
+    "sellerPan" : null,
+    "sellerAddress" : "One George Street, 09-01 Singapore, Singapore, 049145 Singapore",
+    "placeOfSupply" : "KARNATAKA",
+    "placeOfDelivery" : null,
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : null,
+    "totalTax" : "30.36",
+    "grandTotal" : "199.00",
+    "amountInWords" : "One Hundred Ninety-nine only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Audible Gold Monthly Paid Membership ASIN ASIN: B07CZ6V2M1",
+      "hsnSac" : "998432",
+      "unitPrice" : "168.64",
+      "quantity" : "1",
+      "discount" : null,
+      "netAmount" : null,
+      "taxLines" : [ {
+        "type" : "IGST",
+        "rate" : "18",
+        "amount" : "30.36"
+      } ],
+      "lineTotal" : "199.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}
