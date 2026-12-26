@@ -66,6 +66,14 @@ invoice-intel:
         capabilities: [text, vision]
         input-price-per-million: 2.00
         output-price-per-million: 10.00
+      # Second model of the M5.7 comparison. Prices checked 2026-12-26, for prompts up to 100K
+      # tokens (longer ones cost more; an invoice is far below that).
+      - name: claude-haiku
+        provider: anthropic
+        model-id: ${LLM_ANTHROPIC_HAIKU_MODEL_ID:claude-haiku-5-5}
+        capabilities: [text, vision]
+        input-price-per-million: 0.10
+        output-price-per-million: 0.50
       - name: local
         provider: ollama
         model-id: ${LLM_OLLAMA_MODEL_ID:qwen2.5vl:7b}

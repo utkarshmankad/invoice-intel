@@ -671,6 +671,16 @@ it never falls back to another image. Each strategy has its own prompt
 (`ExtractionStrategy.defaultPrompt()`): `invoice-extraction/v1`, `invoice-extraction-vision/v1`
 (evidence is the page only, no line markers), `invoice-extraction-hybrid/v1`.
 
+Images for the model (M5.7, ADR-43): `RedactedContentLoader` attaches page images only for `VISION`
+and `HYBRID`, and copies just the text layer's readable words from each `REDACTED_PAGE` onto a white
+page (`ImageRedactor.keepWords`). QR codes, barcodes, handwriting, logos and table lines are left out,
+since the PII stage can't read them. The stored pages, which only the local review UI shows, keep them.
+On OCR pages a box wrongly read from a code could still copy part of it (open in plan.md).
+
+`VISION` can't succeed on a masked invoice: the required `invoiceNumber` and `orderNumber` are covered
+and the prompt says a covered field is null. The M5.7 image comparison therefore uses `HYBRID`, which
+also gets their tokens as text (owner decision 2026-12-26).
+
 **Structured output (EXT-1):** Java records mirror the spec §5 schema
 (`InvoiceExtraction`, `LineItem`, `TaxLine`, `Field<T>{value, confidence, evidence}`).
 Spring AI structured output generates the JSON schema from the records; responses are
@@ -758,7 +768,7 @@ renders the strategy's prompt once, calls the gateway and runs `EvidenceMapper` 
 result. `LlmResult.responses()` hands back the raw text of every response (never logged, stored
 or printed). `ExtractStageHandler` loads the `RedactedContent` of the latest `SUCCEEDED` PII run
 with `pii`'s `RedactedContentLoader` (text layer + that run's `pii_span` rows replaced exactly as
-`TextRedactor` does + `REDACTED_PAGE` images; missing pieces → `REDACTED_CONTENT_MISSING`), runs
+`TextRedactor` does + page images for `VISION`/`HYBRID`; missing pieces → `REDACTED_CONTENT_MISSING`), runs
 the extractor, leak-checks every response (`PII_LEAK`) before anything is stored, fails with the
 gateway's code (`LLM_INVALID_OUTPUT`, `LLM_ERROR`) or writes the `extraction` row
 (`ExtractionStore`). The handler runs in the stage transaction, so the `llm_call` rows of a failed
@@ -1464,8 +1474,10 @@ directory; M6.1),
   (`TestcontainersConfiguration` in `app/src/integrationTest`).
 - `invoice-intel.llm.*` (M3.8): `application.yaml` registers `claude-sonnet` (provider
   `anthropic`, model ID `LLM_ANTHROPIC_MODEL_ID`, default `claude-sonnet-5-5`, USD 2.00/10.00 per
-  million tokens, list price checked 2026-10-30) and `local` (provider `ollama`, model ID
-  `LLM_OLLAMA_MODEL_ID`, price 0), both text + vision. The Extract stage uses
+  million tokens, list price checked 2026-10-30), `claude-haiku` (M5.7, provider `anthropic`, model
+  ID `LLM_ANTHROPIC_HAIKU_MODEL_ID`, default `claude-haiku-5-5`, USD 0.10/0.50 per million tokens for
+  prompts up to 100K tokens, checked 2026-12-26) and `local` (provider `ollama`, model ID
+  `LLM_OLLAMA_MODEL_ID`, price 0), all text + vision. The Extract stage uses
   `LLM_EXTRACTION_MODEL` (default blank: stage off) with `LLM_EXTRACTION_STRATEGY` (default
   `text`). The Anthropic key comes only from `LLM_ANTHROPIC_API_KEY` (default empty); Ollama's
   server from `LLM_OLLAMA_BASE_URL` (default loopback). Tests point the `local` model at WireMock.
@@ -1732,6 +1744,7 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-40 | The eval compares `sellerAddress` without punctuation, spacing or a country ("IN", "India") at the end; every word and number must still match, in order, and two numbers are never joined (owner decision 2026-12-24, M5.6) | Keep the exact match; count shared words above a threshold; also ignore a seller name in front | In the M5.6 run 17 of 20 addresses counted as wrong, but 7 differed only in punctuation or spacing and up to 4 only in the country. A threshold would hide missing words, and a seller name in the address is a real difference. Accuracy figures from before and after this change aren't comparable |
 | ADR-41 | Auto-approval starts at a score of 0.80 instead of 0.85, and three checks send a document to review whatever its score: several invoices in one PDF, hidden personal data in the seller address, reverse charge read with less confidence than the threshold. Differing document classes also always go to review. VAL-4 accepts the GSTIN of an overseas digital supplier (99, year, country code, serial number) with a valid check character, and VAL-5 treats its supplies as inter-state (owner decision 2026-12-24, M5.8) | Only lower the threshold; 0.75 with the same checks; leave out `buyerState` from the score | On the M5.6 baseline 0.85 approved 3 of 20 (1 wrong) and 0.80 alone 8 (3 wrong); with the checks and the GSTIN fix the estimate is 7 (1 wrong). 0.75 would approve 9 (1 wrong), but with 20 documents that is too close a fit. Code 99 ("Other Country") and the single all-India IGST registration are in government sources; the layout of the number is only in third-party guides (checked 2026-12-24), backed by valid check characters on 3 labelled invoices. Limits: invoices on the same page, or whose numbers the PII stage missed, aren't noticed; the rates are estimates from stored scores until the next model run |
 | ADR-42 | Public samples are made by a start-up step that redacts the stored documents again, keeps only recognized words on a blank page and hides hand-labelled PII too; it writes to a git-ignored review folder and the owner publishes (M8.1). Replaces the planned `POST /api/samples/publish` | Publish the PII stage's redacted PDFs; an endpoint that writes the committed folder; mask QR codes with a detector | The PII stage masks words only, so a QR code or barcode could still hold an order number, and its stored output may come from older rules. A detector can miss a code; copying only known words can't. A published file can't be taken back, so the export never writes to the committed folder. Cost: samples lose table lines, logos and signatures |
+| ADR-43 | Page images reach a model only for `VISION`/`HYBRID`, rebuilt from the text layer's readable words on a white page; the M5.7 image comparison uses `HYBRID`, not `VISION` (owner decision 2026-12-26). | Mask codes with a detector; send the masked pages as they are; draw tokens onto the masks for `VISION` | Masks cover words only, so a QR code could carry an invoice number to a remote model (PII-1). A detector can miss a code; copying known words can't. Cost: the model loses table lines and logos, and any text the text layer missed. `TEXT` runs no longer read images at all |
 
 ---
 
