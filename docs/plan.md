@@ -165,7 +165,7 @@ Claude does not touch real data (`.claude/rules/pii.md`). These tasks run alongs
 - [x] **M6.1** · Order-history import with configurable column mapping; order numbers tokenized · *REC-1* · **Done when** synthetic CSV imports correctly.
 - [x] **M6.2** · Matcher: multi-invoice orders, credit notes, amount/date tolerance · *REC-2, REC-4* · **Done when** synthetic scenarios tested.
 - [x] **M6.3** · Reconciliation report API + eval metric (match rate) · *REC-3, §9* · **Done when** endpoint and metric tested.
-- [ ] **M6.4** · [owner] · Owner runs import + reconciliation on real export · *G4* · **Done when** match rate recorded in eval report.
+- [x] **M6.4** · [owner] · Owner runs import + reconciliation on real export · *G4* · **Done when** match rate recorded in eval report. Done 2026-12-24: the owner imported both files on 2026-12-23 (RETAIL 891 rows, none skipped; DIGITAL 182 rows, 1 `BAD_QUANTITY`; no `BAD_DATE` or `BAD_AMOUNT`). RETAIL's 940 in D2 counts lines, not rows. Match rate 40% (8 of 20, target ≥ 95%) in `eval-reports/m5.6-text-claude-sonnet-labels2-adr40`. The other 12: 3 credit notes and 2 invoices of multi-item orders, all over 10% below their order total; 3 DIGITAL orders, whose mapping has no amount column; 3 single-item RETAIL invoices up to 10% below the order total, cause unknown; 1 pre-GST invoice with no order in the export. This is the labelled sample, not the full corpus.
 
 ---
 
