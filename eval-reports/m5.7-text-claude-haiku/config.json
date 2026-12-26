@@ -1,0 +1,13 @@
+{
+  "runId" : "m5.7-text-claude-haiku",
+  "startedAt" : "2026-12-26T11:02:20.616884Z",
+  "dataset" : "data/labels",
+  "strategy" : "TEXT",
+  "model" : "claude-haiku",
+  "runner" : "results",
+  "gitSha" : "137bd8f34dce911a59f98c884cd9bb690f78bd62",
+  "modelIds" : [ "claude-haiku-5-5" ],
+  "promptVersions" : [ "invoice-extraction/v1" ],
+  "usdInr" : null,
+  "documents" : 20
+}
