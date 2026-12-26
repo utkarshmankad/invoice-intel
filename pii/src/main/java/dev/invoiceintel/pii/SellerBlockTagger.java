@@ -14,8 +14,9 @@ import java.util.stream.Stream;
  * after a "Sold By", "Seller", "Supplier" or "Ship From" anchor in the anchor's column, up to the
  * next known label or a vertical gap, plus seller ID lines (PAN, GSTIN, VAT/TIN...) right below it
  * even after a gap. Also tagged (ADR-39): the centred company footer under "Registered Office" with
- * its contact lines, and the "For &lt;company&gt;" line above "Authorized Signatory". Seller name,
- * address and IDs are not PII (specs.md §6.1).
+ * its contact lines, and the "For &lt;company&gt;" line above "Authorized Signatory". So is a block
+ * without a label beside a buyer heading, if its first line is a company name. Seller name, address
+ * and IDs are not PII (specs.md §6.1).
  *
  * <p>A "Sold By" block ends where {@link BuyerDetails} start. The other kinds are weaker evidence,
  * so they count only when the document shows the buyer's name and the part doesn't hold any of
@@ -79,6 +80,12 @@ public final class SellerBlockTagger {
             Labels.COMPANY_CONTACT_LABELS,
             PageLayout.Alignment.CENTRE)) {
       if (!block.lines().isEmpty() && namesSeller(layout.text(block.lines().getFirst()), sellers)) {
+        parts.add(new Part(words(block), words(block)));
+      }
+    }
+    for (PageLayout.Block block :
+        layout.blocksLeftOf(Labels.BUYER_ANCHORS, STOPS, Labels.SELLER_ID_LABELS)) {
+      if (COMPANY.matcher(layout.text(block.lines().getFirst())).find()) {
         parts.add(new Part(words(block), words(block)));
       }
     }

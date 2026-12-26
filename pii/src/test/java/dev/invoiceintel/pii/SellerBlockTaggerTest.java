@@ -59,6 +59,55 @@ class SellerBlockTaggerTest {
     assertThat(tagged(layer, "Rohan Fixturekar")).isFalse();
   }
 
+  /** Some invoices print the seller without a "Sold By" label, next to the buyer. */
+  @Test
+  void tag_companyBesideTheBuyerHeading_isTaggedWithItsIds() {
+    TextLayer layer =
+        pageWithBuyer(
+            Layouts.line(40, 40, "Fixture Seller Services Pvt Ltd"),
+            Layouts.line(40, 52, "Unit 4, Ring Road"),
+            Layouts.line(40, 64, "Mumbai 400001"),
+            Layouts.line(40, 100, "PAN No: FIXTUREPAN"),
+            Layouts.line(40, 180, "Order Number: 1"));
+
+    assertThat(tagged(layer, "Unit 4, Ring Road")).isTrue();
+    assertThat(tagged(layer, "Mumbai 400001")).isTrue();
+    assertThat(tagged(layer, "PAN No: FIXTUREPAN")).isTrue();
+    assertThat(tagged(layer, "Order Number: 1")).isFalse();
+    assertThat(tagged(layer, "Aarav Testwala")).isFalse();
+    assertThat(tagged(layer, "77 Sample Street")).isFalse();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "Rohan Fixturekar, Unit 4 Ring Road", // no company name
+    "Fixture Traders Ltd, 77 Sample Street", // the buyer's street
+    "Fixture Traders Ltd, Aarav Testwala" // the buyer's name
+  })
+  void tag_otherTextBesideTheBuyerHeading_isNotTagged(String first, String second) {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 40, first),
+            Layouts.line(40, 52, second),
+            Layouts.lineEndingAt(550, 40, "Billing Address :"),
+            Layouts.lineEndingAt(550, 52, "Aarav Testwala"),
+            Layouts.lineEndingAt(550, 64, "77 Sample Street"));
+
+    assertThat(tagged(layer, first)).isFalse();
+    assertThat(tagged(layer, second)).isFalse();
+  }
+
+  @Test
+  void tag_companyBesideABuyerHeadingWithoutAName_isNotTagged() {
+    TextLayer layer =
+        Layouts.page(
+            Layouts.line(40, 40, "Fixture Traders Ltd"),
+            Layouts.line(40, 52, "Unit 4 Ring Road"),
+            Layouts.lineEndingAt(550, 40, "Billing Address :"));
+
+    assertThat(tagged(layer, "Unit 4 Ring Road")).isFalse();
+  }
+
   @Test
   void tag_nameOnAnchorLine_isTagged() {
     TextLayer layer =
