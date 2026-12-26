@@ -133,6 +133,30 @@ class ImageRedactorTest {
   }
 
   @Test
+  void keepWords_dropsEverythingOutsideWords_andHidesSpans() {
+    // An all-dark page stands for codes, signatures and logos around the words.
+    BufferedImage kept =
+        decode(redactor.keepWords(page(), List.of(mobileSpan()), png(1190, 1684, Color.RED)));
+
+    assertThat(kept.getRGB(100, 208)).as("Phone: is copied").isEqualTo(Color.RED.getRGB());
+    assertThat(kept.getRGB(196, 208)).as("the number is hidden").isEqualTo(BLACK);
+    assertThat(kept.getRGB(600, 800)).as("no word there").isEqualTo(WHITE);
+    assertThat(kept.getRGB(196, 240)).as("below the line").isEqualTo(WHITE);
+  }
+
+  @Test
+  void keepWords_spanThatDoesNotFit_isRejected() {
+    var otherPage = new PiiSpan(2, 0, 4, PiiType.PHONE, "test");
+    var tooLong = new PiiSpan(1, 0, 500, PiiType.PHONE, "test");
+    byte[] image = whitePng(10, 10);
+
+    assertThatThrownBy(() -> redactor.keepWords(page(), List.of(otherPage), image))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> redactor.keepWords(page(), List.of(tooLong), image))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void redact_textResult_addsMaskedImageToEveryPage() {
     TextRedactor.Result text = redactText();
 
@@ -189,9 +213,13 @@ class ImageRedactorTest {
   }
 
   static byte[] whitePng(int width, int height) {
+    return png(width, height, Color.WHITE);
+  }
+
+  private static byte[] png(int width, int height, Color color) {
     var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
     var graphics = image.createGraphics();
-    graphics.setColor(Color.WHITE);
+    graphics.setColor(color);
     graphics.fillRect(0, 0, width, height);
     graphics.dispose();
     var out = new ByteArrayOutputStream();
