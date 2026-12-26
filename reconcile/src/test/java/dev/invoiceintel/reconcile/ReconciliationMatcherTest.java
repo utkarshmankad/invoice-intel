@@ -71,6 +71,22 @@ class ReconciliationMatcherTest {
     assertThat(m.amountDiff()).isEqualByComparingTo("0.50");
   }
 
+  /** Digital orders have several rows per item: charge, tax, and discounts below zero. */
+  @Test
+  void match_digitalOrderWithNegativeRows_usesTheNetAmount() {
+    var paid =
+        single(
+            List.of(invoice(1, "T1", "118.00", ORDERED)),
+            List.of(row("T1", "150.00"), row("T1", "18.00"), row("T1", "-50.00")));
+    var free =
+        single(
+            List.of(invoice(1, "T2", "0.00", ORDERED)),
+            List.of(row("T2", "99.00"), row("T2", "-99.00")));
+
+    assertThat(paid.status()).isEqualTo(MatchStatus.MATCHED);
+    assertThat(free.status()).isEqualTo(MatchStatus.MATCHED);
+  }
+
   @Test
   void match_amountDiffAtToleranceMatches_aboveIsMismatch() {
     assertThat(
