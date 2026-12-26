@@ -41,7 +41,7 @@ public enum ExtractionStrategy {
   }
 
   /** Whether the model input includes the redacted page images. */
-  boolean sendsImages() {
+  public boolean sendsImages() {
     return requiredCapabilities.contains(ModelCapability.VISION);
   }
 

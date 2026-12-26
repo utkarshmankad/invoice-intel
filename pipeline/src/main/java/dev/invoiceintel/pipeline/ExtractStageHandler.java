@@ -84,7 +84,7 @@ public final class ExtractStageHandler implements StageHandler {
   private RedactedContent load(DocumentId documentId, int piiRunNo) {
     try {
       return contents
-          .load(documentId, piiRunNo)
+          .load(documentId, piiRunNo, extractor.request().strategy().sendsImages())
           .orElseThrow(() -> new StageFailedException(REDACTED_CONTENT_MISSING));
     } catch (IllegalArgumentException e) {
       throw new StageFailedException(REDACTED_CONTENT_MISSING);
