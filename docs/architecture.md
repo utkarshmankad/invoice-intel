@@ -891,7 +891,10 @@ It logs the outcome, score and number of reasons only (PII-8).
   import) lists one entry per export layout (`file`, `kind`, `columns` of `name` → `target`); the
   import uses the entry whose column names are exactly the CSV header, in any order, and
   otherwise answers 400 `UNKNOWN_COLUMNS` (also `EMPTY_FILE`, `MALFORMED_CSV`). Targets are the
-  `order_history_item` columns (`OrderHistoryField`); `order_token` is required. `reconcile`
+  `order_history_item` columns (`OrderHistoryField`); `order_token` is required. `item_total` is
+  `Total Amount` in the RETAIL layout and `Transaction Amount` in the DIGITAL one, whose orders have
+  several rows per item, some below zero, that add up to the invoice total (checked by the owner
+  2026-12-26 on the 3 labelled digital invoices, 2 of them about ₹0). `reconcile`
   can't depend on `pii` (§4.1), so it takes an `OrderTokenizer`; `app` backs it with
   `TokenGenerator.token(ORDER_NUMBER, …)`, the same token the PII stage gives order numbers in
   invoices, and stores no vault entry. Cells: blanks and "Not Available"/"N/A"/"-" are null;
