@@ -29,6 +29,11 @@ public final class DocumentNumberTokens {
     return new DocumentNumberTokens(PiiKeys.tokenGenerator(env));
   }
 
+  /** The tokens of a generator the application already built. */
+  public static DocumentNumberTokens of(TokenGenerator tokens) {
+    return new DocumentNumberTokens(tokens);
+  }
+
   /** The token of an invoice or credit note number. */
   public String invoiceNumber(String printed) {
     return tokens.token(PiiType.INVOICE_NUMBER, printed);

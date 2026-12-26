@@ -345,12 +345,14 @@ seller ID lines (PAN, GST, GSTIN, VAT, TIN, CIN, FSSAI). It also tags (ADR-39) t
 with "Regd Office"/"Registered Office" (lines centred on it, gaps up to 2.4 heights, bridging a
 gap of up to 5 heights before Telephone, Phone, Contact, Fax, Email or Website), and a "For ..." line whose next
 line in the column, at most 12 heights below, is "Authorized Signatory". A footer, signature line or
-"Ship From" block that holds the buyer's name (two shared words are enough), phone, email, or a
+"Ship From" block that holds the buyer's name (one shared word is enough), phone, email, or a
 street part, building or locality from a buyer block (`BuyerDetails`, matched as in the leak check)
-isn't tagged, and none of these is tagged in a document without a name under a buyer heading. The footer and the
+isn't tagged, and none of these is tagged in a document where any buyer heading with text below it shows no sure name:
+labels ("Customer:", "Attn"), tax ID lines, addresses and bare initials ("R K") are not sure names. The footer and the
 "For ..." line must also name the "Sold By" seller or a company (Limited, Ltd, LLP) on their first
 line, and "Ship From" lines with a phone number or email are never tagged. A "Sold By" block ends at
-a line with the buyer's name, phone, email or numbered street part. `DocumentContext.of(documentId, layer)`
+a line with the buyer's name (two shared words, or the whole line up to a comma or number for initials), phone, email or
+numbered street part. `DocumentContext.of(documentId, layer)`
 stores the result as `sellerRanges` (`TextRange`: page and `[start, end)` of `PageText`), and
 `DocumentContext.isSellerData(span)` is true when a span lies wholly inside one range. `SpanMerger`
 cuts a `PERSON` or `ADDRESS` span that runs from seller data into other text, so only the rest is
@@ -828,11 +830,20 @@ docScore = min(field confidences of required fields)
          × (0.9 ^ number of WARNs)
          × (classifier and LLM documentClass agree ? 1 : 0.8)
 
-AUTO_APPROVED  if docScore ≥ approveThreshold (config, start at 0.85) and no FAIL
+AUTO_APPROVED  if docScore ≥ approveThreshold (config, 0.80), no FAIL, classes agree
+               and no review check applies
 FAILED         if extraction missing or PII_LEAK
 NEEDS_REVIEW   otherwise
 ```
 Thresholds are tuned from eval results to meet the false auto-approval target (≤ 2%, spec §9).
+
+Review checks (M5.8, ADR-41) send a document to review whatever its score, each with its own reason:
+- `SEVERAL_INVOICES`: two pages show `INVOICE_NUMBER` tokens and share none, so the PDF probably holds
+  several invoices, of which only one is extracted (`ValidateStageRepository.showsSeveralInvoices`
+  reads page numbers and tokens of `pii_span`, passed on as `ValidationContext.severalInvoices`).
+- `HIDDEN_SELLER_ADDRESS`: `sellerAddress` holds a PII token or `[REDACTED:…]`, so it is probably mixed
+  with the buyer's address.
+- `UNSURE_FIELD`: `reverseCharge` is present with a confidence below the threshold.
 
 Implementation (M4.6): `ConfidenceScorer.decide(extraction, results, context)` returns a
 `Decision(score, outcome, reasons)` with `DecisionOutcome` `AUTO_APPROVED`/`NEEDS_REVIEW`/`FAILED`.
@@ -845,7 +856,7 @@ is the `FAILED` decision (PII_LEAK already fails the Extract stage, §5.1). `rea
 FAIL and WARN (`RULE_FAIL`/`RULE_WARN` with the rule ID and message), then `CLASS_MISMATCH` and, for a
 `NEEDS_REVIEW` without FAIL, `LOW_CONFIDENCE` naming the score, threshold and lowest required field
 path (e.g. `lineItems[0].netAmount`), never values; `EXTRACTION_MISSING` for `FAILED`. The threshold
-is a constructor argument (default `ConfidenceScorer.DEFAULT_APPROVE_THRESHOLD`, 0.85); the Validate
+is a constructor argument (default `ConfidenceScorer.DEFAULT_APPROVE_THRESHOLD`, 0.80); the Validate
 stage (M4.7) binds it from config. `DecisionStore.replace/find` writes and reads the `decision` row
 inside the caller's transaction.
 
@@ -1142,6 +1153,37 @@ Command examples:
   `--results` the runner is `StubDocumentRunner` (marks every document `SKIPPED`, no LLM, no
   stack); with `--results DIR` it is `ResultsDocumentRunner` (above).
 
+### 6.10 Public sample export (`app`, `pipeline`, `pii`)
+
+UC6 publishes real invoices, irreversibly redacted, with their expected JSON (M8.1, ADR-42). The
+export prepares them; only the owner publishes, after opening every file.
+
+```bash
+./gradlew :app:bootRun --args='--spring.profiles.active=local --jobrunr.background-job-server.enabled=false --invoice-intel.sample-export.labels=data/labels --invoice-intel.sample-export.output=data/samples-review'
+```
+
+- `app.sample.SampleExportRun` takes every label file, asks `pipeline.SampleExporter` for the
+  document's PDF and writes `sample-NN.pdf` and `sample-NN.json` to a new or empty folder. It calls
+  no model and writes nothing to the database.
+- **Fresh redaction:** `pii.SampleRedactor` runs detection, merging and the copy search again on the
+  stored text layer and page images, so rows of an older PII run don't matter. It also hides all
+  hand-labelled PII, even inside seller data, and unbroken runs of 12 or more letters and digits
+  with at least 6 digits that the seller's details don't hold (IRN, payment and tracking IDs).
+- **Words only:** `ImageRedactor.keepWords` starts from a white page and copies the pixels of the
+  readable words of the text layer. QR codes, barcodes, signatures, logos, table lines and
+  unrecognized text are never copied, because the span boxes of §6.3 can't mask them. The PDF is
+  built from these images (`RedactedPdf`), so it has no text layer.
+- **Expected JSON:** the label (§9.2) with `invoiceNumber`, `orderNumber` and `originalInvoiceRef`
+  as tokens (spec §6.1), `pseudonymized: true`, no spans, no labeller notes, and the SHA-256 of the
+  redacted PDF. Labels exported from reviewed documents (REV-4) already hold tokens.
+- **Refusals:** no files are written for a document that isn't in the database
+  (`NOT_IN_DATABASE`), whose labelled PII isn't in the page text (`LABELLED_PII_NOT_FOUND`), that
+  can't be redacted (`REDACTION_FAILED`), or whose JSON contains a value hidden in the PDF
+  or any such long ID (`PII_IN_FIELDS`; compared as in the leak check, §6.3, with its exemption for seller names and
+  places).
+- `REPORT.txt` maps samples to the SHA-256 of their originals and lists the refusals by reason,
+  field path and PII type, never by value. It isn't published; `pii-guard.sh` rejects it.
+
 ---
 
 ## 7. Data model
@@ -1249,7 +1291,6 @@ state needs a migration; `failed_stage`/`failure_code` are set exactly when stat
 | POST | `/api/reconciliation/run` | Run reconciliation | REC-2 |
 | GET | `/api/reconciliation` | Reconciliation report | REC-3 |
 | GET | `/api/labels/export` | Export reviewed documents as pseudonymized labels (ZIP, §6.8) | REV-4 |
-| POST | `/api/samples/publish` | Export irreversibly redacted sample set | UC6 |
 | GET | `/actuator/health` | Health (public) | |
 
 OpenAPI docs at `/swagger-ui.html` (authenticated). Errors use RFC 9457 problem details.
@@ -1319,6 +1360,7 @@ data/raw/                 git-ignored; drop zone for downloaded invoices
 data/order-history/       git-ignored; Amazon export
 data/labels/              git-ignored; hand labels with real values (handled like data/raw/, ADR-22)
 data/eval-results/        git-ignored; eval batch result files (extracted values, handled like data/raw/, ADR-24)
+data/samples-review/      git-ignored; sample export waiting for the owner's review (§6.10)
 data/samples-redacted/    committed; irreversibly redacted PDFs + expected JSON
 eval-reports/             committed; metrics only
 ```
@@ -1400,7 +1442,7 @@ local-llm}`, `ner.{model-dir, threshold}`, `local-llm.endpoint`; M2.9), `llm.mod
 `llm.max-concurrent-calls.<provider>`, `llm.default-max-concurrent-calls` (M3.3),
 `llm.extraction.{model, strategy}`, `llm.ollama.base-url`, `llm.anthropic.{base-url, api-key,
 max-tokens, timeout}` (M3.8), `validate.approve-threshold` (VAL-8, `VALIDATE_APPROVE_THRESHOLD`,
-default 0.85, within (0, 1]; M4.7), `order-history.mapping-file` (REC-1,
+default 0.80, within (0, 1]; M4.7, M5.8), `order-history.mapping-file` (REC-1,
 `ORDER_HISTORY_MAPPING_FILE`, default `config/order-history-mapping.yml` relative to the working
 directory; M6.1),
 `storage.*`, `text.*` (DPI, OCR languages, `tessdata-path`, `min-text-chars`,
@@ -1438,6 +1480,10 @@ directory; M6.1),
   every profile; the owner passes it on the `bootRun` command line to explain leak failures at
   start-up instead of serving (§6.9). Can't be combined with `eval-batch` or `pii-score`. Never set
   in the `fly` profile.
+- `invoice-intel.sample-export.labels` / `.output` (ADR-42, `app.sample.SampleExportProperties`):
+  unset in every profile; the owner passes both on the `bootRun` command line to export redacted
+  samples at start-up instead of serving (§6.10). Can't be combined with the eval steps. Never set in
+  the `fly` profile.
 - The `fly` profile is added in Phase 2 (`deployment.md`).
 - The typed skeleton is one record, `dev.invoiceintel.app.config.InvoiceIntelProperties`
   (`security`, `storage`, `text`, `pii`, `validate` so far), validated at start-up. A group moves into its own module
@@ -1682,8 +1728,10 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-36 | Every copy of a detected value is hidden outside seller data (`CopyFinder`), and the leak check ignores a `PERSON` or `ADDRESS` value that is readable in the seller data the model was sent (owner decision 2026-12-23, M5.6) | Better detectors only; hide copies in seller data too; exempt every type; exempt ordinary words by a list | The leak diagnosis of the first M5.6 run found values hidden in one place and readable in another, in passed documents too, which breaks PII-1. All 6 `PII_LEAK` failures involved NER names or places, most also in seller data, which is not PII (§6.1) and which the extraction needs. Limits: short numbers and state names are not spread, so they stay readable; common words an over-eager detector found are now hidden everywhere (PII precision shows the cost); a buyer value equal to seller data no longer fails the document |
 | ADR-37 | The PII scoring step also reports why each expected occurrence was missed, as counts per type and reason; what counts as missed is unchanged (owner decision 2026-12-23, M5.6) | A separate step with its own property; print the missed values; stop counting seller data and state names as missed at once | The recheck after ADR-36 scored 86.9% recall on the 20 labels (target ≥ 99%), and the counts couldn't tell a real leak from text the spec keeps readable. The step already holds the labels, the page text and the spans, so it needs no new command, model call or access to the vault. Limit: the seller reasons rely on the seller tagging itself, so `SELLER_ONLY` is a sign of a mis-tagged block, not proof |
 | ADR-38 | The country ("IN", "India") stays readable at the end of an address line and isn't spread by `CopyFinder` (owner decision 2026-12-24, M5.6); a buyer name found under a heading also marks the same address printed again without one | Keep hiding the country; stop spreading two-letter values; one rule per invoice template | Once right-aligned blocks were found, recall rose from 86.9% to 98.0% but precision fell from 75.0% to 59.7%: 66 of 171 wrong spans were two-letter address spans, the "IN" under each address and copies of it in ordinary text. The country identifies nobody on Indian invoices. The repeated address is wrapped differently, so it is no copy of the labelled one. Limit: a line right under a name that stands alone is hidden even if it isn't an address (recall bias) |
-| ADR-39 | The company footer ("Registered Office" with its contact lines), the "For ..." line above "Authorized Signatory" and "Ship From" blocks are seller data; `PERSON` and `ADDRESS` spans are cut at seller data instead of being hidden whole (owner decision 2026-12-24, M5.6) | Keep hiding them; leave them readable without the leak-check exemption of ADR-36; hide crossing spans whole | Precision was 76.3% on the 20 labels. Of the 81 wrong spans, about 36 were in footers and signature lines, and about 10 ran from the seller's address into the buyer's, because side-by-side columns interleave in the text. Seller details are not PII (§6.1). Limits: a buyer name or place that is also in these parts no longer fails the leak check; a buyer line mistaken for seller data would become readable, so the rules need a fixed heading or caption, and a part that holds the buyer's name, contact details or address parts is never seller data, nor is any such part when no buyer name is found (fail closed). A "Ship From" block shows no company name, so only its heading and the absence of buyer details speak for it: a second address of the buyer there, with no name, would stay readable |
+| ADR-39 | The company footer ("Registered Office" with its contact lines), the "For ..." line above "Authorized Signatory" and "Ship From" blocks are seller data; `PERSON` and `ADDRESS` spans are cut at seller data instead of being hidden whole (owner decision 2026-12-24, M5.6) | Keep hiding them; leave them readable without the leak-check exemption of ADR-36; hide crossing spans whole | Precision was 76.3% on the 20 labels. Of the 81 wrong spans, about 36 were in footers and signature lines, and about 10 ran from the seller's address into the buyer's, because side-by-side columns interleave in the text. Seller details are not PII (§6.1). Limits: a buyer name or place that is also in these parts no longer fails the leak check; a buyer line mistaken for seller data would become readable, so the rules need a fixed heading or caption, and a part that holds the buyer's name, contact details or address parts is never seller data, nor is any such part when a buyer block shows no sure name (fail closed). A "Ship From" block shows no company name, so only its heading and the absence of buyer details speak for it: a second address of the buyer there, with no name, would stay readable |
 | ADR-40 | The eval compares `sellerAddress` without punctuation, spacing or a country ("IN", "India") at the end; every word and number must still match, in order, and two numbers are never joined (owner decision 2026-12-24, M5.6) | Keep the exact match; count shared words above a threshold; also ignore a seller name in front | In the M5.6 run 17 of 20 addresses counted as wrong, but 7 differed only in punctuation or spacing and up to 4 only in the country. A threshold would hide missing words, and a seller name in the address is a real difference. Accuracy figures from before and after this change aren't comparable |
+| ADR-41 | Auto-approval starts at a score of 0.80 instead of 0.85, and three checks send a document to review whatever its score: several invoices in one PDF, hidden personal data in the seller address, reverse charge read with less confidence than the threshold. Differing document classes also always go to review. VAL-4 accepts the GSTIN of an overseas digital supplier (99, year, country code, serial number) with a valid check character, and VAL-5 treats its supplies as inter-state (owner decision 2026-12-24, M5.8) | Only lower the threshold; 0.75 with the same checks; leave out `buyerState` from the score | On the M5.6 baseline 0.85 approved 3 of 20 (1 wrong) and 0.80 alone 8 (3 wrong); with the checks and the GSTIN fix the estimate is 7 (1 wrong). 0.75 would approve 9 (1 wrong), but with 20 documents that is too close a fit. Code 99 ("Other Country") and the single all-India IGST registration are in government sources; the layout of the number is only in third-party guides (checked 2026-12-24), backed by valid check characters on 3 labelled invoices. Limits: invoices on the same page, or whose numbers the PII stage missed, aren't noticed; the rates are estimates from stored scores until the next model run |
+| ADR-42 | Public samples are made by a start-up step that redacts the stored documents again, keeps only recognized words on a blank page and hides hand-labelled PII too; it writes to a git-ignored review folder and the owner publishes (M8.1). Replaces the planned `POST /api/samples/publish` | Publish the PII stage's redacted PDFs; an endpoint that writes the committed folder; mask QR codes with a detector | The PII stage masks words only, so a QR code or barcode could still hold an order number, and its stored output may come from older rules. A detector can miss a code; copying only known words can't. A published file can't be taken back, so the export never writes to the committed folder. Cost: samples lose table lines, logos and signatures |
 
 ---
 

@@ -4,6 +4,7 @@ data/vault/
 data/order-history/
 data/labels/
 data/eval-results/
+data/samples-review/
 *.env
 .env*
 !.env.example

@@ -80,7 +80,7 @@ invoice-intel:
   # Validate stage (VAL-8, architecture.md §6.6): the auto-approval threshold, tuned from eval
   # runs to keep false auto-approvals at or below 2% (spec §9).
   validate:
-    approve-threshold: ${VALIDATE_APPROVE_THRESHOLD:0.85}
+    approve-threshold: ${VALIDATE_APPROVE_THRESHOLD:0.80}
   # Order-history import (REC-1, architecture.md §6.7): the column mapping, read on every import.
   # Relative to the working directory (the repository root for bootRun).
   order-history:

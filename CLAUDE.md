@@ -23,6 +23,7 @@ Read the relevant ones before starting any task:
 | `docs/plan.md` | What to do next: milestones and tasks | Tick tasks as they finish |
 | `docs/ci.md` | Branching, merge gates, CI thresholds, Gradle task names CI depends on | Thresholds only loosened with the owner's approval |
 | `docs/runner.md` | Procedure and limits of the hourly scheduled milestone runner | Change via PR; the runner reads it from `main` |
+| `docs/journal/` | How a milestone went: problems, causes and fixes | History, not a source of truth; add a file per milestone when the owner asks |
 | `docs/deployment.md` | Phase 2 Fly.io plan (not active) | Keep in sync with config/profile changes |
 
 If code and docs disagree, stop and ask which one is right. Don't silently pick one.

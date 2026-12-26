@@ -158,6 +158,43 @@ class ValidateStageIT {
   }
 
   @Test
+  void pagesWithDifferentInvoiceNumbers_goToReview() throws IOException {
+    SyntheticInvoice invoice = SyntheticInvoiceGenerator.generate(InvoiceType.GST_TAX_INVOICE, 96);
+    stubModel(approvableExtractionJson());
+    DocumentId id = run(invoice);
+    awaitStatus(id, "AUTO_APPROVED");
+    addInvoiceNumber(id, 8, "INVOICE_NUMBER_AAAAAAAA");
+    addInvoiceNumber(id, 8, "INVOICE_NUMBER_BBBBBBBB");
+    addInvoiceNumber(id, 1, "INVOICE_NUMBER_AAAAAAAA");
+
+    // Page 8 repeats a number of page 1, as the pages of one invoice do.
+    assertThat(pipeline.reprocess(id, Stage.VALIDATE)).isTrue();
+    await().atMost(TIMEOUT).until(() -> runs(id).contains("VALIDATE 2 SUCCEEDED"));
+    awaitStatus(id, "AUTO_APPROVED");
+
+    addInvoiceNumber(id, 9, "INVOICE_NUMBER_CCCCCCCC");
+    assertThat(pipeline.reprocess(id, Stage.VALIDATE)).isTrue();
+    await().atMost(TIMEOUT).until(() -> runs(id).contains("VALIDATE 3 SUCCEEDED"));
+    awaitStatus(id, "NEEDS_REVIEW");
+    assertThat(reasonCodes(id)).containsExactly("SEVERAL_INVOICES");
+  }
+
+  private void addInvoiceNumber(DocumentId id, int page, String token) {
+    jdbc.sql(
+            """
+            INSERT INTO pii_span
+              (id, document_id, run_no, page_no, span_start, span_end, bbox, type, detector, token)
+            SELECT gen_random_uuid(), :id, max(run_no), :page, 0, 1, '[]'::jsonb,
+                   'INVOICE_NUMBER', 'test', :token
+            FROM pii_span WHERE document_id = :id
+            """)
+        .param("id", id.value())
+        .param("page", page)
+        .param("token", token)
+        .update();
+  }
+
+  @Test
   void missingExtraction_failsValidateWithExtractionMissing() throws IOException {
     SyntheticInvoice invoice = SyntheticInvoiceGenerator.generate(InvoiceType.GST_TAX_INVOICE, 94);
     stubModel(extractionJson());

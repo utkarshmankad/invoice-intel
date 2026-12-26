@@ -77,7 +77,11 @@ public final class ValidateStageHandler implements StageHandler {
    * the document's decision; the caller holds the stage or review transaction.
    */
   Decision decide(DocumentId documentId, ExtractionId extractionId, InvoiceExtraction extraction) {
-    var context = new ValidationContext(documentId, documents.documentClass(documentId));
+    var context =
+        new ValidationContext(
+            documentId,
+            documents.documentClass(documentId),
+            documents.showsSeveralInvoices(documentId));
     List<ValidationResult> ruleResults = engine.run(extraction, context);
     Decision decision = scorer.decide(extraction, ruleResults, context);
     results.replace(extractionId, ruleResults);

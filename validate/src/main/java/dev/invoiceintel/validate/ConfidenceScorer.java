@@ -10,6 +10,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Turns an extraction and its rule results into the VAL-8 decision (architecture.md §6.6):
@@ -19,16 +20,22 @@ import java.util.Objects;
  *       × (any FAIL ? 0 : 1) × 0.9^WARNs × (class hint and LLM class agree ? 1 : 0.8)
  * </pre>
  *
- * AUTO_APPROVED when the score, rounded to 4 decimals, is at least the threshold and no rule
- * failed; NEEDS_REVIEW otherwise. A missing extraction is FAILED ({@link #missingExtraction}).
- * Required fields are the schema's required ones (specs.md §5.2), on every line and tax line too; a
- * missing one counts as confidence 0. A class hint of {@link DocumentClass#OTHER} means the Text
- * stage had none, so it never disagrees.
+ * AUTO_APPROVED when the score, rounded to 4 decimals, is at least the threshold, no rule failed,
+ * the classes agree and none of the review checks applies (ADR-41): the pages show several
+ * invoices, the seller address holds hidden personal data, or reverse charge was read with less
+ * confidence than the threshold. NEEDS_REVIEW otherwise. A missing extraction is FAILED ({@link
+ * #missingExtraction}). Required fields are the schema's required ones (specs.md §5.2), on every
+ * line and tax line too; a missing one counts as confidence 0. A class hint of {@link
+ * DocumentClass#OTHER} means the Text stage had none, so it never disagrees.
  */
 public final class ConfidenceScorer {
 
-  /** Starting threshold, tuned later from eval runs (spec §9: ≤ 2% false auto-approvals). */
-  public static final BigDecimal DEFAULT_APPROVE_THRESHOLD = new BigDecimal("0.85");
+  /** Tuned from the M5.6 baseline together with the review checks (ADR-41). */
+  public static final BigDecimal DEFAULT_APPROVE_THRESHOLD = new BigDecimal("0.80");
+
+  /** A PII token (architecture.md §6.3) or a marker of a value that has none. */
+  private static final Pattern HIDDEN_VALUE =
+      Pattern.compile("\\b[A-Z_]{2,20}_[A-Z2-7]{8}\\b|\\[REDACTED:");
 
   static final BigDecimal WARN_FACTOR = new BigDecimal("0.9");
   static final BigDecimal CLASS_MISMATCH_FACTOR = new BigDecimal("0.8");
@@ -66,6 +73,7 @@ public final class ConfidenceScorer {
 
     var reasons = new ArrayList<DecisionReason>();
     boolean failed = false;
+    boolean blocked = false;
     int warns = 0;
     for (ValidationResult result : results) {
       switch (result.outcome()) {
@@ -93,6 +101,7 @@ public final class ConfidenceScorer {
     Field<DocumentClass> llmClass = extraction.documentClass();
     if (hint != DocumentClass.OTHER && (llmClass == null || llmClass.value() != hint)) {
       score = score.multiply(CLASS_MISMATCH_FACTOR);
+      blocked = true;
       reasons.add(
           DecisionReason.of(
               DecisionReason.Code.CLASS_MISMATCH,
@@ -103,11 +112,18 @@ public final class ConfidenceScorer {
     }
     score = score.setScale(SCALE, RoundingMode.HALF_UP);
 
+    List<DecisionReason> checks = reviewChecks(extraction, context);
+    reasons.addAll(checks);
     if (failed) {
       return new Decision(score, DecisionOutcome.NEEDS_REVIEW, reasons);
     }
     if (score.compareTo(approveThreshold) >= 0) {
-      return new Decision(score, DecisionOutcome.AUTO_APPROVED, reasons);
+      return new Decision(
+          score,
+          blocked || !checks.isEmpty()
+              ? DecisionOutcome.NEEDS_REVIEW
+              : DecisionOutcome.AUTO_APPROVED,
+          reasons);
     }
     reasons.add(
         DecisionReason.of(
@@ -121,6 +137,39 @@ public final class ConfidenceScorer {
                 + " at "
                 + lowest.confidence().setScale(2, RoundingMode.HALF_UP).toPlainString()));
     return new Decision(score, DecisionOutcome.NEEDS_REVIEW, reasons);
+  }
+
+  /** What the score can't show: confident extractions that were wrong in the baseline (ADR-41). */
+  private List<DecisionReason> reviewChecks(
+      InvoiceExtraction extraction, ValidationContext context) {
+    var checks = new ArrayList<DecisionReason>();
+    if (context.severalInvoices()) {
+      checks.add(
+          DecisionReason.of(
+              DecisionReason.Code.SEVERAL_INVOICES,
+              "Pages show different invoice numbers; only one invoice was extracted"));
+    }
+    Field<String> address = extraction.sellerAddress();
+    if (address != null && HIDDEN_VALUE.matcher(address.value()).find()) {
+      checks.add(
+          DecisionReason.of(
+              DecisionReason.Code.HIDDEN_SELLER_ADDRESS,
+              "sellerAddress holds hidden personal data, so it may be mixed with the buyer's"));
+    }
+    Field<Boolean> reverseCharge = extraction.reverseCharge();
+    if (reverseCharge != null
+        && BigDecimal.valueOf(reverseCharge.confidence()).compareTo(approveThreshold) < 0) {
+      checks.add(
+          DecisionReason.of(
+              DecisionReason.Code.UNSURE_FIELD,
+              "reverseCharge at "
+                  + BigDecimal.valueOf(reverseCharge.confidence())
+                      .setScale(2, RoundingMode.HALF_UP)
+                      .toPlainString()
+                  + " is below "
+                  + approveThreshold.toPlainString()));
+    }
+    return checks;
   }
 
   private record LowestField(String path, BigDecimal confidence) {}

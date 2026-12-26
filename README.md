@@ -209,5 +209,6 @@ Run the full test suite with `make test`.
 | [docs/specs.md](docs/specs.md) | Requirements and targets |
 | [docs/architecture.md](docs/architecture.md) | Design, data model and decision records |
 | [docs/plan.md](docs/plan.md) | Milestones, open work and the decisions log |
+| [docs/journal/m5.6-baseline.md](docs/journal/m5.6-baseline.md) | How the first baseline went: problems, causes and fixes |
 | [docs/ci.md](docs/ci.md) | Merge gates and thresholds |
 | [docs/deployment.md](docs/deployment.md) | Cloud deployment plan, not active |
