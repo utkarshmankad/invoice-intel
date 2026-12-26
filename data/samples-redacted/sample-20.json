@@ -1,0 +1,53 @@
+{
+  "version" : 1,
+  "sha256" : "beb596d43ee60318df466b18ae01326b0176ca555fee167570c4d62a82e155cf",
+  "synthetic" : false,
+  "pseudonymized" : true,
+  "notes" : "Irreversibly redacted from a real invoice; invoiceNumber, orderNumber and originalInvoiceRef are tokens and are blacked out in the PDF. [REDACTED] in a description stands for words blacked out there.",
+  "fields" : {
+    "documentClass" : "PRE_GST_INVOICE",
+    "invoiceNumber" : "INVOICE_NUMBER_4O5ZLKGZ",
+    "invoiceDate" : "2016-10-23",
+    "orderNumber" : "ORDER_NUMBER_ANKEZ2FJ",
+    "orderDate" : "2016-10-14",
+    "sellerName" : "Amazon Seller Services Private Limited",
+    "sellerGstin" : null,
+    "sellerPan" : "AAICA3918J",
+    "sellerAddress" : "#26/1, Brigade Gateway, 8th Floor., Dr Rajkumar Road, Malleshwaram West, Bangalore, Karnataka, 560055, IN",
+    "placeOfSupply" : null,
+    "placeOfDelivery" : null,
+    "buyerState" : "KARNATAKA",
+    "reverseCharge" : null,
+    "currency" : "INR",
+    "subtotal" : "433.91",
+    "totalTax" : null,
+    "grandTotal" : "499.00",
+    "amountInWords" : "Four hundred Ninety Nine only",
+    "originalInvoiceRef" : null,
+    "lineItems" : [ {
+      "lineNo" : 1,
+      "chargeType" : "PRODUCT",
+      "description" : "Amazon Prime (One Year Membership) | B00YARMLT2",
+      "hsnSac" : null,
+      "unitPrice" : null,
+      "quantity" : null,
+      "discount" : null,
+      "netAmount" : "433.91",
+      "taxLines" : [ {
+        "type" : "SERVICE_TAX",
+        "rate" : "14",
+        "amount" : "60.75"
+      }, {
+        "type" : "CESS",
+        "rate" : "0.5",
+        "amount" : "2.17"
+      }, {
+        "type" : "CESS",
+        "rate" : "0.5",
+        "amount" : "2.17"
+      } ],
+      "lineTotal" : "499.00"
+    } ]
+  },
+  "piiSpans" : [ ]
+}
