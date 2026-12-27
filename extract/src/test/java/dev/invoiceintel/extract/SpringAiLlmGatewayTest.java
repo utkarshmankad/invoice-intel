@@ -16,8 +16,10 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import dev.invoiceintel.common.DocumentId;
+import dev.invoiceintel.common.extraction.Field;
 import dev.invoiceintel.pii.RedactedContent;
 import dev.invoiceintel.pii.RedactedContentFixtures;
+import jakarta.validation.Valid;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import jakarta.validation.constraints.NotBlank;
@@ -225,6 +227,43 @@ class SpringAiLlmGatewayTest {
         postRequestedFor(urlEqualTo("/api/chat"))
             .withRequestBody(containing("previous response was invalid"))
             .withRequestBody(containing("grandTotal must not be null")));
+  }
+
+  /** An invoice field the document lacks, as models write it for the schema they are given. */
+  record Optionals(@NotNull Totals totals, @Valid Field<String> sellerPan) {}
+
+  @Test
+  void extract_optionalFieldWithNullValue_isAcceptedWithoutASecondCall() {
+    String answer =
+        "{\"totals\":{\"invoiceNumber\":\"INV-TOKEN-1\",\"grandTotal\":1180.00},"
+            + "\"sellerPan\":{\"value\":null,\"confidence\":0,\"source\":\"LLM\"}}";
+    stubChat(Scenario.STARTED, null, chatResponse(answer, 900, 20));
+
+    LlmResult<Optionals> result =
+        gateway.extract(
+            content,
+            new PromptLoader()
+                .request("local-text", PROMPT, Map.of("currency", "INR"), Optionals.class));
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            LlmResult.Succeeded.class,
+            succeeded -> {
+              var value = (Optionals) succeeded.value();
+              assertThat(value.sellerPan()).isNull();
+              assertThat(value.totals().grandTotal()).isEqualTo(new BigDecimal("1180.00"));
+            });
+    // The leak check gets what the model really wrote (PII-6).
+    assertThat(result.responses()).containsExactly(answer);
+    wireMock.verify(1, postRequestedFor(urlEqualTo("/api/chat")));
+  }
+
+  @Test
+  void rejection_namesRulesOnly_neverValues() {
+    var validator = validatorFactory.getValidator();
+
+    assertThat(SpringAiLlmGateway.codes(validator.validate(new Totals("", null))))
+        .isEqualTo("grandTotal:NotNull,invoiceNumber:NotBlank");
   }
 
   @Test

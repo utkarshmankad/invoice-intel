@@ -140,6 +140,29 @@ class InvoiceExtractionTest {
     assertThat(paths(validator.validate(extraction))).containsExactly("orderNumber");
   }
 
+  /** Spec §5: some invoices don't print these amounts, so asking again would invite a guess. */
+  @Test
+  void validate_amountsTheInvoiceDoesNotPrint_hasNoViolations() {
+    LineItem line = sample().lineItems().getFirst();
+    LineItem totalOnly =
+        new LineItem(
+            line.lineNo(),
+            line.chargeType(),
+            line.description(),
+            line.hsnSac(),
+            null,
+            null,
+            line.discount(),
+            null,
+            line.taxLines(),
+            line.lineTotal());
+    InvoiceExtraction extraction = withComponent(sample(), "lineItems", List.of(totalOnly));
+    extraction = withComponent(extraction, "subtotal", null);
+    extraction = withComponent(extraction, "totalTax", null);
+
+    assertThat(validator.validate(extraction)).isEmpty();
+  }
+
   @Test
   void validate_missingOptionalFields_hasNoViolations() {
     InvoiceExtraction extraction = sample();

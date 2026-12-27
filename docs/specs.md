@@ -1,6 +1,6 @@
 # Invoice Intel — Product Specification
 
-> Status: Draft v0.4 · Owner: Utkarsh Mankad · Last updated: 2026-12-23
+> Status: Draft v0.5 · Owner: Utkarsh Mankad · Last updated: 2026-12-27
 >
 > This document defines **what** the system does and **why**. It deliberately avoids
 > implementation detail — that lives in `architecture.md`. Execution order lives in `plan.md`.
@@ -125,8 +125,8 @@ Exact column names must be verified on receipt and mapped in configuration, not 
 | `buyerState` | string (state) | yes | Retained after PII removal |
 | `reverseCharge` | boolean | no | |
 | `currency` | enum | yes | Always INR in v1 |
-| `subtotal` | decimal | yes | Sum of net amounts |
-| `totalTax` | decimal | yes | |
+| `subtotal` | decimal | if printed | Sum of net amounts |
+| `totalTax` | decimal | if printed | |
 | `grandTotal` | decimal | yes | |
 | `amountInWords` | string | no | Used as a cross-check |
 | `originalInvoiceRef` | string | credit notes | Link from credit note to original invoice |
@@ -138,14 +138,17 @@ Exact column names must be verified on receipt and mapped in configuration, not 
 | `lineNo` | int | yes |
 | `description` | string | yes |
 | `hsnSac` | string | GST era |
-| `unitPrice` | decimal | yes |
-| `quantity` | decimal | yes |
+| `unitPrice` | decimal | if printed |
+| `quantity` | decimal | if printed |
 | `discount` | decimal | no |
-| `netAmount` | decimal | yes |
+| `netAmount` | decimal | if printed |
 | `taxLines[]` | list of `{type: CGST\|SGST\|IGST\|UTGST\|CESS\|VAT\|CST\|SERVICE_TAX, rate, amount}` | yes |
 | `lineTotal` | decimal | yes |
 
 Shipping/convenience charges are represented as line items with a `chargeType` flag.
+
+**If printed:** some invoices don't show this amount. The field is then null, never guessed, and the
+document always goes to review.
 
 ### 5.3 Per-field metadata
 
@@ -355,3 +358,4 @@ revision is recorded in this document.
 | 0.2 | 2026-10-28 | Local-first execution with remote LLM APIs (§8.2). Fly.io deployment planned as Phase 2. PII-1 tightened to cover all remote LLM APIs. Added NFR-10 to NFR-12 and risks R8, R9. |
 | 0.3 | 2026-10-28 | Added NFR-13: trunk-based development with CI merge gates (coverage ≥ 85%, unit, integration, security, smoke, performance), requested by the owner. |
 | 0.4 | 2026-12-23 | §5.2: added `SERVICE_TAX` to the `taxLines[]` types, for pre-GST service invoices (owner decision, found while labelling D5). VAL-6 rejects it on invoices dated 2017-07-01 or later, like VAT/CST (owner decision). |
+| 0.5 | 2026-12-27 | §5: `subtotal`, `totalTax`, `unitPrice`, `quantity` and `netAmount` are required only if printed; without one the document goes to review (owner decision, M8.4). 3 of the 20 labelled invoices lack at least one of them. |

@@ -15,10 +15,10 @@ public record LineItem(
     @NotNull @Valid Field<ChargeType> chargeType,
     @NotNull @Valid Field<String> description,
     @Valid Field<String> hsnSac,
-    @NotNull @Valid Field<BigDecimal> unitPrice,
-    @NotNull @Valid Field<BigDecimal> quantity,
+    @Valid Field<BigDecimal> unitPrice,
+    @Valid Field<BigDecimal> quantity,
     @Valid Field<BigDecimal> discount,
-    @NotNull @Valid Field<BigDecimal> netAmount,
+    @Valid Field<BigDecimal> netAmount,
     @NotEmpty List<@Valid TaxLine> taxLines,
     @NotNull @Valid Field<BigDecimal> lineTotal) {
 

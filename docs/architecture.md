@@ -687,7 +687,10 @@ also gets their tokens as text (owner decision 2026-12-26).
 (`InvoiceExtraction`, `LineItem`, `TaxLine`, `Field<T>{value, confidence, evidence}`).
 Spring AI structured output generates the JSON schema from the records; responses are
 parsed and then checked with Bean Validation. A parse failure gets one repair retry with the
-error message, then the stage fails.
+error message, then the stage fails. Before parsing, `ModelAnswer` turns a field written as
+`{"value": null, …}` into `null` and drops evidence without a page or with an incomplete box
+(ADR-46). A rejected answer is logged with the violated rules as codes, e.g.
+`rejected=subtotal:NotNull` (no values, PII-8). The leak check still reads the raw answers.
 
 Record shape (M3.1; package `dev.invoiceintel.common.extraction` since M4.1, ADR-19, so `validate`
 can read them without depending on `extract`): every scalar of spec §5.1–5.2
@@ -860,17 +863,17 @@ Review checks (M5.8, ADR-41) send a document to review whatever its score, each 
 Implementation (M4.6): `ConfidenceScorer.decide(extraction, results, context)` returns a
 `Decision(score, outcome, reasons)` with `DecisionOutcome` `AUTO_APPROVED`/`NEEDS_REVIEW`/`FAILED`.
 Factors are `BigDecimal`; the score is rounded `HALF_UP` to 4 decimals and that rounded value is
-compared with the threshold (inclusive). Required fields are the schema's required ones (spec §5.2:
-`@NotNull` in `InvoiceExtraction`, `LineItem` and `TaxLine`), on every line and tax line; a missing
-one counts as 0. A class hint of `OTHER` means the Text stage had none and never disagrees. A FAIL
-scores 0 and is `NEEDS_REVIEW` (a reviewer can correct it); `ConfidenceScorer.missingExtraction()`
-is the `FAILED` decision (PII_LEAK already fails the Extract stage, §5.1). `reasons` lists every rule
-FAIL and WARN (`RULE_FAIL`/`RULE_WARN` with the rule ID and message), then `CLASS_MISMATCH` and, for a
-`NEEDS_REVIEW` without FAIL, `LOW_CONFIDENCE` naming the score, threshold and lowest required field
-path (e.g. `lineItems[0].netAmount`), never values; `EXTRACTION_MISSING` for `FAILED`. The threshold
-is a constructor argument (default `ConfidenceScorer.DEFAULT_APPROVE_THRESHOLD`, 0.80); the Validate
-stage (M4.7) binds it from config. `DecisionStore.replace/find` writes and reads the `decision` row
-inside the caller's transaction.
+compared with the threshold (inclusive). Required fields are the ones spec §5 marks "yes" or "if
+printed", on every line and tax line; a missing one counts as 0, so an invoice that doesn't print
+one of the "if printed" amounts is never auto-approved (ADR-47). A class hint of `OTHER` means the
+Text stage had none and never disagrees. A FAIL scores 0 and is `NEEDS_REVIEW` (a reviewer can
+correct it); `ConfidenceScorer.missingExtraction()` is the `FAILED` decision (PII_LEAK already fails
+the Extract stage, §5.1). `reasons` lists every rule FAIL and WARN (`RULE_FAIL`/`RULE_WARN` with the
+rule ID and message), then `CLASS_MISMATCH` and, for a `NEEDS_REVIEW` without FAIL, `LOW_CONFIDENCE`
+naming the score, threshold and lowest required field path (e.g. `lineItems[0].netAmount`), never
+values; `EXTRACTION_MISSING` for `FAILED`. The threshold is a constructor argument (default
+`ConfidenceScorer.DEFAULT_APPROVE_THRESHOLD`, 0.80); the Validate stage (M4.7) binds it from config.
+`DecisionStore.replace/find` writes and reads the `decision` row inside the caller's transaction.
 
 Stage (M4.7, ADR-20): `ValidateStageHandler` in `pipeline` reads the extraction of the latest
 succeeded Extract run (`ExtractionStore.find`, owned by `extract`) and the Text stage's class hint
@@ -1761,6 +1764,8 @@ Testcontainers needs to find the Docker socket. With colima, set
 | ADR-43 | Page images reach a model only for `VISION`/`HYBRID`, rebuilt from the text layer's readable words on a white page; the M5.7 image comparison uses `HYBRID`, not `VISION` (owner decision 2026-12-26). | Mask codes with a detector; send the masked pages as they are; draw tokens onto the masks for `VISION` | Masks cover words only, so a QR code could carry an invoice number to a remote model (PII-1). A detector can miss a code; copying known words can't. Cost: the model loses table lines and logos, and any text the text layer missed. `TEXT` runs no longer read images at all |
 | ADR-44 | A block without a "Sold By" label, left of a buyer heading and starting with a company name, is seller data if the buyer's name is known and nothing in the block matches the buyer (M8.1) | Add that company's name to the seller labels; keep hiding such blocks | On 1 of the 20 labelled invoices the seller's address and PAN were hidden as the buyer's, so the model couldn't read them and its sample was refused. A fixed name helps one company and would count anywhere on the page. Checked 2026-12-27 without a model: the redacted sample PDFs of the other 19 invoices stayed identical |
 | ADR-45 | Public samples hide the PAN and GSTIN of sellers who are persons (owner decision 2026-12-27, M8.1) | Publish them, as seller details aren't PII (spec §6.1); hide every seller's tax IDs | A person's PAN is their own tax ID and a GSTIN contains it; the invoice reader needs neither to follow a sample. The pipeline itself still extracts them. Cost: those samples can't show extraction of the two fields |
+| ADR-46 | Accept `{"value": null}` for a field the document lacks, as `null` (M8.4) | A schema with nullable fields, a new prompt version, keep the repair retry | The generated schema marks every field as a required object, so models answer absent optional fields this way and each such document cost a second paid call. Changing the schema or prompt changes every answer and needs a new comparison; this changes no value. A required field without a value is still rejected |
+| ADR-47 | An amount the invoice doesn't print (`subtotal`, `totalTax`, a line's `unitPrice`, `quantity`, `netAmount`) is `null` and sends the document to review (owner decision 2026-12-27, M8.4) | Ask the model again (before), make every required field optional | The prompt asks for null, so rejecting it cost a second paid call and invited an invented amount. Fields every invoice prints stay mandatory: a missing one more likely means the model overlooked it. Cost: an overlooked "if printed" amount is no longer asked for again, only reviewed |
 
 ---
 
