@@ -184,7 +184,7 @@ Claude does not touch real data (`.claude/rules/pii.md`). These tasks run alongs
 - [x] **M8.1** · [owner] · Publish ≥ 20 irreversibly redacted samples with expected JSON (owner reviews every file) · *UC6, §10* · **Done when** samples committed after owner sign-off. Done 2026-12-27: 20 samples in `data/samples-redacted/`, each approved by the owner (`invoice-intel.sample-export.*`, architecture §6.10, ADR-42).
 - [ ] **M8.2** · [owner] · README as a case study: problem, architecture diagram, PII gate, eval results table, trade-offs, what failed · *§10* · **Done when** owner approves README.
 - [x] **M8.3** · [owner] · Demo script/GIF of upload → review → reconciliation on redacted samples · *§10* · **Done when** recorded. Done 2026-12-27: `docs/demo.md`, `docs/images/demo.gif` and `scripts/demo/`, approved by the owner. Three published samples with a made-up buyer and order numbers; the model's answers are replayed.
-- [ ] **M8.4** · [owner] · Final eval run against spec §9 targets; record results and any target changes · *§9* · **Done when** results table in README and specs revision history.
+- [ ] **M8.4** · [owner] · Final eval run against spec §9 targets; record results and any target changes · *§9* · **Done when** results table in README and specs revision history. Owner decision 2026-12-27: the ₹1 cost target (NFR-4) stays and is published as missed; Sonnet `TEXT` stays the default for its accuracy (M5.7).
 - [ ] **M8.5** · [owner] · Tag `v1.0.0` (owner pushes) · — · **Done when** tag exists.
 
 Phase 2 (Fly.io) is out of scope for this plan; see `deployment.md`.
