@@ -1,6 +1,6 @@
 # Invoice Intel — Product Specification
 
-> Status: Draft v0.5 · Owner: Utkarsh Mankad · Last updated: 2026-12-27
+> Status: Draft v0.6 · Owner: Utkarsh Mankad · Last updated: 2026-12-27
 >
 > This document defines **what** the system does and **why**. It deliberately avoids
 > implementation detail — that lives in `architecture.md`. Execution order lives in `plan.md`.
@@ -359,3 +359,4 @@ revision is recorded in this document.
 | 0.3 | 2026-10-28 | Added NFR-13: trunk-based development with CI merge gates (coverage ≥ 85%, unit, integration, security, smoke, performance), requested by the owner. |
 | 0.4 | 2026-12-23 | §5.2: added `SERVICE_TAX` to the `taxLines[]` types, for pre-GST service invoices (owner decision, found while labelling D5). VAL-6 rejects it on invoices dated 2017-07-01 or later, like VAT/CST (owner decision). |
 | 0.5 | 2026-12-27 | §5: `subtotal`, `totalTax`, `unitPrice`, `quantity` and `netAmount` are required only if printed; without one the document goes to review (owner decision, M8.4). 3 of the 20 labelled invoices lack at least one of them. |
+| 0.6 | 2026-12-27 | §9: final eval run (M8.4, `eval-reports/m8.4-text-claude-sonnet`). No target changed. Met: line-item F1 95.2%, PII recall 100%. Missed: header accuracy 94.5%, straight-through 40%, false auto-approval 5%, match rate 55%, cost ₹3.26 (owner decision: kept and published as missed). Not measured: scans and photos. |
