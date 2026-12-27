@@ -185,7 +185,7 @@ Claude does not touch real data (`.claude/rules/pii.md`). These tasks run alongs
 - [x] **M8.2** · [owner] · README as a case study: problem, architecture diagram, PII gate, eval results table, trade-offs, what failed · *§10* · **Done when** owner approves README. Done 2026-12-27: approved by the owner with the final results.
 - [x] **M8.3** · [owner] · Demo script/GIF of upload → review → reconciliation on redacted samples · *§10* · **Done when** recorded. Done 2026-12-27: `docs/demo.md`, `docs/images/demo.gif` and `scripts/demo/`, approved by the owner. Three published samples with a made-up buyer and order numbers; the model's answers are replayed.
 - [x] **M8.4** · [owner] · Final eval run against spec §9 targets; record results and any target changes · *§9* · **Done when** results table in README and specs revision history. Owner decision 2026-12-27: the ₹1 cost target (NFR-4) stays and is published as missed; Sonnet `TEXT` stays the default for its accuracy (M5.7). Done 2026-12-27: `eval-reports/m8.4-text-claude-sonnet` (20 of 20 extracted, no repair retries, USD 0.70). 4 of 9 measured targets met; all targets unchanged (specs v0.6).
-- [ ] **M8.5** · [owner] · Tag `v1.0.0` (owner pushes) · — · **Done when** tag exists.
+- [x] **M8.5** · [owner] · Tag `v1.0.0` (owner pushes) · — · **Done when** tag exists. Done 2026-12-27: `v1.0.0` on `f98115d`.
 
 Phase 2 (Fly.io) is out of scope for this plan; see `deployment.md`.
 
