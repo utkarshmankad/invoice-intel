@@ -8,9 +8,9 @@ with an order-history export. Documents it isn't sure about go to a review page.
 It is a single-user portfolio project: Java 25, Spring Boot 4, Postgres, S3-compatible storage.
 The benchmark corpus is the owner's own Amazon.in purchase history.
 
-> **Status, 2026-12-23: draft.** The pipeline, evaluation harness, reconciliation and review UI
-> are built and tested on synthetic invoices. **No evaluation on real invoices has run yet**, so
-> every accuracy, cost and match-rate result below is marked *pending*.
+> **Status, 2026-12-27.** Built and evaluated on 20 real, labelled invoices. Reading quality and
+> privacy are close to or above target. Automation, reconciliation and cost are not: **five of the
+> nine measured targets are missed**, and [the results](#results) show each one.
 
 ## The problem
 
@@ -81,51 +81,71 @@ The gate covers the pipeline. It doesn't cover how the evaluation labels were ma
 
 ## Results
 
-### On real invoices: pending
+Final run on 2026-12-27: 20 labelled real invoices, all digital PDFs, read once by
+`claude-sonnet-5-5` from redacted text. Targets come from
+[the specification, §9](docs/specs.md) and were not changed after seeing the results.
 
-Targets come from [the specification, §9](docs/specs.md). They are hypotheses until the first
-baseline run.
+| Metric | Target | Result | Met |
+|--------|--------|--------|-----|
+| Header field accuracy, digital PDFs | ≥ 95% | 94.5% | No |
+| Line-item F1, digital PDFs | ≥ 90% | 95.2% | Yes |
+| Header field accuracy, scans and photos | ≥ 85% | not measured | – |
+| Straight-through rate (auto-approved and correct) | ≥ 70% | 40% (8 of 20) | No |
+| False auto-approval rate | ≤ 2% | 5% (1 of 20) | No |
+| Reconciliation match rate | ≥ 95% | 55% (11 of 20) | No |
+| PII recall | ≥ 99%, zero leaks | 100% (297 of 297), no leak found | Yes |
+| PII precision | ≥ 90% | 93.4% | Yes |
+| Average LLM cost per invoice | ≤ ₹1 | ₹3.26 (USD 0.035) | No |
+| Processing time, digital PDF, p95 | ≤ 20 s | 16.9 s | Yes |
 
-| Metric | Target | Result |
-|--------|--------|--------|
-| Header field accuracy, digital PDFs | ≥ 95% | *pending* |
-| Line-item F1, digital PDFs | ≥ 90% | *pending* |
-| Header field accuracy, scans and photos | ≥ 85% | *pending* |
-| Straight-through rate (auto-approved and correct) | ≥ 70% | *pending* |
-| False auto-approval rate | ≤ 2% | *pending* |
-| Reconciliation match rate | ≥ 95% | *pending* |
-| PII recall | ≥ 99%, zero leaks | *pending* |
-| PII precision | ≥ 90% | *pending* |
-| Average LLM cost per invoice | ≤ ₹1 | *pending* |
-| Processing time, digital PDF, p95 | ≤ 20 s | *pending* |
+Rupees at ₹93.00 per dollar, the close on 2026-12-24. Full report:
+[eval-reports/m8.4-text-claude-sonnet](eval-reports/m8.4-text-claude-sonnet/report.md).
 
-The comparison of text and vision extraction, and of two models, is also *pending*.
+### Reading the misses
 
-### What has been measured
+- **Header accuracy.** 21 of 380 fields were wrong, 10 of them in one PDF that holds two invoices:
+  the pipeline extracts one invoice per file, and the errors fit it reading the other one. The same
+  setup scored 96.6% a day earlier, so the result sits around the target, not safely above it.
+- **Straight-through.** 11 of 20 invoices went to review. Four of those were read correctly, so the
+  confidence rules are cautious.
+- **The one wrong approval.** Its seller address was wrong, and the model gave a subtotal that the
+  invoice doesn't print. Rules can't flag an amount that fits the others.
+- **Reconciliation.** Eight invoices are lower than their order's total. Multi-item orders and
+  credit notes explain some of them; the rest is open.
+- **Cost.** The smaller model meets the target but makes far more mistakes (below). Accuracy won,
+  and the target stays as a missed one.
 
-These are not accuracy results.
+### Models and strategies compared
 
-- **First run on real invoices (2026-10-30, 3 documents).** All three were extracted with
-  `claude-sonnet-5-5` from redacted text. One needed the repair attempt. The four calls cost
-  USD 0.147 in total, about USD 0.049 per document, which is over the ₹1 target. Calls took 13.0 s
-  on average. Nobody scored the extracted values, and three documents are too few to generalize
-  from.
-- **Name detection (synthetic Indian names).** The chosen model alone found 88.7% of name words at
-  91.3% precision. That is short of 99%, which is why it only backs up the rules and layout
-  layers.
+One run each on the same 20 invoices, on 2026-12-26, before the retry fix described under
+[What failed](#what-failed-and-what-changed). Details:
+[comparison report](eval-reports/m5.7-comparison.md).
+
+| | Sonnet, text | Haiku, text | Sonnet, text and image | Haiku, text and image |
+|---|---|---|---|---|
+| Header field accuracy | 96.6% | 85.3% | 92.4% | 85.5% |
+| Line-item F1 | 1.000 | 0.905 | 0.889 | 0.857 |
+| Wrong approvals | 1 | 2 | 0 | 0 |
+| Cost per invoice (USD) | 0.0466 | 0.0035 | at least 0.0716 | 0.0049 |
+
+Page images didn't improve Sonnet's accuracy and raised its cost by at least half, so text is the
+default. Image-only extraction can't work here, because the order and invoice numbers are masked.
 
 ### The labels and the corpus
 
-Read any future result with these limits in mind:
+Read the results with these limits in mind:
 
 - **The 20 labels were drafted by Claude and approved by the owner.** Claude worked from the
   invoices' text layers, outside this pipeline, as a one-off owner decision. The labels are
   therefore not independent of an LLM, and scores for a Claude model may look better than they
   should.
-- **20 labels is a small set.** The specification asks for at least 50 labelled invoices to judge
+- **The rules were tuned on these same 20 invoices.** That includes the privacy rules and the approval
+  checks. 100% PII recall describes known documents; it doesn't promise the same on new ones.
+- **20 labels is a small set, read once.** One invoice moves a rate by 5 points, and repeated runs of
+  the same setup differ by a few. The specification asks for at least 50 labelled invoices to judge
   PII recall.
 - **The corpus has 870 documents but only one pre-GST invoice.** It has nothing from before 2016.
-  Results will say almost nothing about the VAT and service-tax era.
+  The results say almost nothing about the VAT and service-tax era.
 - **Almost everything is a digital PDF.** The corpus has 869 text PDFs and one scan, so it can't
   support a claim about scans and photos.
 - **Four labelled PDFs hold two invoices each.** Their labels cover one of the two.
@@ -144,6 +164,12 @@ Read any future result with these limits in mind:
 
 ## What failed, and what changed
 
+- **Privacy looked fine until it was measured.** In the first run on the labelled set the leak check
+  stopped 6 of 20 invoices, and a recheck put PII recall at 86.9%. Hiding every copy of a detected
+  value and better layout rules raised it to 100%.
+- **Many answers were paid for twice.** The model answers "null" for a field an invoice doesn't
+  print, and the app rejected that and asked again. Accepting it cut second calls from 5 of 20 to
+  none, cost by 25% and p95 time from 30.0 s to 16.9 s.
 - **The name model missed names printed in capitals.** Recall on them was 5%. Title-casing
   capitalized words before the model reads them raised it to 89%.
 - **The name model was weakest where names matter most.** Right after "Billing Address" and
@@ -158,6 +184,10 @@ Read any future result with these limits in mind:
 
 Still open:
 
+- **A PDF with several invoices yields only one.** Such files are sent to review when their pages
+  show different invoice numbers.
+- **The model sometimes fills in an amount the invoice doesn't print.** An empty amount always goes
+  to review, but a filled-in one can pass, as in the wrong approval above.
 - **A failed extraction loses its cost record.** The record is rolled back with the failed stage,
   so reported cost can be too low.
 - **The leak check has a blind spot.** It doesn't cover PIN codes, or any value in the
